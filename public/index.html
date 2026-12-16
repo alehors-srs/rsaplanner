@@ -14,8 +14,8 @@
   <aside class="sidebar">
     <div class="brand"><img src="/icon.svg" width="42" height="42" alt=""><div><strong>Ежедневник</strong><small>Личное пространство</small></div></div>
     <nav aria-label="Основное">
+      <button data-view="all" aria-current="page">Задачи</button>
       <button data-view="calendar">Календарь</button>
-      <button data-view="all">Все записи</button>
     </nav>
     <div class="side-heading"><span>Разделы</span><button id="new-section" aria-label="Создать раздел">＋</button></div>
     <nav id="sections" aria-label="Разделы"></nav>
@@ -23,7 +23,7 @@
   </aside>
   <main>
     <header class="page-head">
-      <div><p id="today-label" class="eyebrow"></p><h1 id="heading">Календарь</h1></div>
+      <div><p id="today-label" class="eyebrow"></p><h1 id="heading">Задачи</h1></div>
       <button id="new-task" class="primary" disabled>＋ Новая запись</button>
     </header>
     <p id="status" role="status">Загрузка…</p>
@@ -45,7 +45,7 @@
       <div class="toolbar filters">
         <input id="search" type="search" placeholder="Поиск по названию" aria-label="Поиск по названию">
         <select id="filter-status" aria-label="Статус">
-          <option value="">Любой статус</option><option value="open">Открытые</option><option value="done">Завершённые</option>
+          <option value="">Любой статус</option><option value="open" selected>Открытые</option><option value="done">Завершённые</option>
         </select>
         <select id="filter-date" aria-label="Планирование">
           <option value="">Любая дата</option><option value="scheduled">Запланированные</option><option value="unscheduled">Без даты</option>
