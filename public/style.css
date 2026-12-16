@@ -62,6 +62,12 @@ h3 { font-size: 15px; }
 .agenda { margin-top: 18px; padding: 14px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
 .entry { display: flex; align-items: center; gap: 10px; margin: 6px 0; width: 100%; text-align: left; }
 .entry span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.entry-row { display: grid; grid-template-columns: 44px minmax(0, 1fr); min-height: 44px; margin: 6px 0; border: 1px solid var(--line); border-radius: 9px; background: #fff; }
+.entry-row .entry { margin: 0; padding-inline-start: 0; border-color: transparent; background: transparent; }
+.entry-row .entry:hover { border-color: #827bd4; }
+.entry-complete { display: grid; place-items: center; cursor: pointer; }
+.entry-complete input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); cursor: inherit; }
+.entry-complete:has(input:disabled) { cursor: wait; }
 .done .entry-title, .chip.done { text-decoration: line-through; }
 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--tag, #929bb0); flex: 0 0 auto; display: inline-block; margin-right: 6px; }
 .blue { --tag: #3972d6; }

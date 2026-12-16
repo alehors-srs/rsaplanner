@@ -58,7 +58,7 @@
   </main>
   <dialog id="task-dialog">
     <form id="task-form">
-      <div class="dialog-head"><h2 id="task-heading">Новая запись</h2><button type="button" data-close aria-label="Закрыть">×</button></div>
+      <div class="dialog-head"><h2 id="task-heading">Новая запись</h2><button type="button" data-close autofocus aria-label="Закрыть">×</button></div>
       <label>Название<input name="title" required maxlength="160"></label>
       <div class="fields">
         <label>Тип<select name="kind"><option value="task">Задача</option><option value="event">Встреча или событие</option></select></label>
@@ -66,11 +66,9 @@
       </div>
       <div class="fields">
         <label>Дата в календаре<input type="date" name="planned"></label>
-        <label>Крайний срок<input type="date" name="deadline"></label>
         <label>Начало<input type="time" name="time"></label>
         <label>Окончание<input type="time" name="endTime"></label>
       </div>
-      <label>Заметка<textarea name="notes" rows="2" maxlength="4000"></textarea></label>
       <label class="check"><input name="done" type="checkbox"> Завершено</label>
       <div class="toolbar"><h3>Подзадачи</h3><button id="add-step" type="button">＋ Добавить</button></div>
       <div id="steps"></div>

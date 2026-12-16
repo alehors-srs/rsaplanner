@@ -24,6 +24,7 @@ let requestVersion = 0;
 let ready = false;
 let calendarDrag;
 let calendarSaving = false;
+const completingTasks = new Set();
 const taskDialog = $('task-dialog');
 const taskForm = $('task-form');
 const sectionDialog = $('section-dialog');
@@ -81,22 +82,64 @@ function options(select, first) {
   if (sectionOf(previous)) select.value = previous;
 }
 
-function entry(task, step) {
+function entry(task, { step, taskList = false } = {}) {
   const record = step || task;
   const section = sectionOf(task.sectionId);
   const title = step ? step.title : task.title;
+  const isListTask = taskList && task.kind === 'task';
+  const progress = isListTask && task.steps.length
+    ? task.steps.filter(step => step.done).length + ' из ' + task.steps.length
+    : '';
   const item = button('', () => openTask(task), 'entry' + (record.done ? ' done' : ''));
   const dateInfo = [
     record.planned && shortDate.format(localDate(record.planned)),
     !step && task.time && (task.endTime ? task.time + '–' + task.endTime : task.time),
     !step && task.deadline && 'до ' + shortDate.format(localDate(task.deadline)),
     step ? 'Подзадача · ' + task.title : task.kind === 'event' ? 'Событие' : 'Задача',
-    section?.name
+    section?.name,
+    progress
   ].filter(Boolean).join(' · ');
   const text = element('span');
   text.append(element('strong', title, 'entry-title'), element('small', dateInfo));
   item.append(element('i', '', 'dot ' + (section?.color || '')), text);
-  return item;
+  if (!isListTask || task.done) return item;
+  const row = element('div', '', 'entry-row');
+  const label = element('label', '', 'entry-complete');
+  const checkbox = element('input');
+  checkbox.type = 'checkbox';
+  checkbox.disabled = completingTasks.has(task.id);
+  checkbox.checked = checkbox.disabled;
+  checkbox.setAttribute('aria-label', 'Завершить задачу: ' + task.title);
+  checkbox.onchange = () => completeTask(task, checkbox);
+  label.append(checkbox);
+  row.append(label, item);
+  return row;
+}
+
+async function completeTask(task, checkbox) {
+  if (completingTasks.has(task.id)) return;
+  const hadFocus = document.activeElement === checkbox;
+  completingTasks.add(task.id);
+  checkbox.disabled = true;
+  $('status').textContent = '';
+  try {
+    await api('tasks/' + task.id, 'PUT', { ...task, done: true });
+    requestVersion++;
+    snapshot.tasks = snapshot.tasks.map(item => item.id === task.id && item.revision === task.revision
+      ? { ...item, done: true, revision: item.revision + 1 }
+      : item);
+  } catch (error) {
+    await refresh();
+    $('status').textContent = 'Не удалось завершить задачу. ' + error.message;
+  } finally {
+    completingTasks.delete(task.id);
+    if (view !== 'calendar') {
+      renderList();
+      if (hadFocus && document.activeElement === document.body) $('filter-status').focus();
+    } else if (!calendarDrag && !calendarSaving) {
+      renderCalendar();
+    }
+  }
 }
 
 function chronological(a, b) {
@@ -115,7 +158,9 @@ function renderList() {
     (!dateFilter || Boolean(task.planned) === (dateFilter === 'scheduled')) &&
     (!search || task.title.toLocaleLowerCase('ru').includes(search))
   ).sort(chronological);
-  $('list-items').replaceChildren(...(tasks.length ? tasks.map(task => entry(task)) : [element('p', 'Здесь пока нет записей.', 'empty')]));
+  $('list-items').replaceChildren(...(tasks.length
+    ? tasks.map(task => entry(task, { taskList: true }))
+    : [element('p', 'Здесь пока нет записей.', 'empty')]));
 }
 
 
@@ -247,7 +292,7 @@ function renderCalendar() {
   const dayRecords = byDate.get(selected) || [];
   $('agenda-list').replaceChildren(...(dayRecords.length
     ? dayRecords.map(({ task, step }) => {
-      const item = entry(task, step);
+      const item = entry(task, { step });
       makeCalendarDraggable(item, task, step);
       return item;
     })
@@ -285,7 +330,7 @@ function render() {
 function show(next) {
   view = next;
   $('search').value = '';
-  $('filter-status').value = next === 'all' ? 'open' : '';
+  $('filter-status').value = 'open';
   $('filter-date').value = '';
   $('filter-section').value = '';
   render();
@@ -331,7 +376,7 @@ function openTask(task, defaults = {}) {
   taskForm.reset();
   options(taskForm.elements.sectionId, 'Без раздела');
   const values = task || defaults;
-  for (const key of ['title', 'kind', 'sectionId', 'planned', 'deadline', 'time', 'endTime', 'notes']) {
+  for (const key of ['title', 'kind', 'sectionId', 'planned', 'time', 'endTime']) {
     if (values[key]) taskForm.elements[key].value = values[key];
   }
   taskForm.elements.done.checked = task?.done || false;
@@ -341,7 +386,6 @@ function openTask(task, defaults = {}) {
   $('delete-task').hidden = !task;
   taskForm.querySelector('.error').textContent = '';
   taskDialog.showModal();
-  taskForm.elements.title.focus();
 }
 
 function openSection(section) {
@@ -386,7 +430,11 @@ taskForm.onsubmit = event => {
     const [done, title, planned] = row.querySelectorAll('input');
     return { done: done.checked, title: title.value, planned: planned.value };
   });
-  if (currentTask) data.revision = currentTask.revision;
+  if (currentTask) {
+    data.revision = currentTask.revision;
+    data.notes = currentTask.notes;
+    data.deadline = currentTask.deadline;
+  }
   submit(taskForm, () => currentTask ? api('tasks/' + currentTask.id, 'PUT', data) : api('tasks', 'POST', data));
 };
 $('delete-task').onclick = () => {
