@@ -16,7 +16,7 @@ function shift(date, days) {
 const monday = date => shift(date, -(date.getDay() + 6) % 7);
 let selected = dayKey();
 let mode = matchMedia('(max-width: 740px)').matches ? 'day' : 'month';
-let view = 'calendar';
+let view = 'all';
 let snapshot = { sections: [], tasks: [] };
 let currentTask;
 let currentSection;
@@ -260,7 +260,7 @@ function renderCalendar() {
 function render() {
   const section = sectionOf(view);
   $('today-label').textContent = fullDate.format(new Date());
-  $('heading').textContent = section?.name || (view === 'calendar' ? 'Календарь' : 'Все записи');
+  $('heading').textContent = section?.name || (view === 'calendar' ? 'Календарь' : 'Задачи');
   $('calendar').hidden = view !== 'calendar';
   $('list').hidden = view === 'calendar';
   $('edit-section').hidden = !section;
@@ -285,7 +285,7 @@ function render() {
 function show(next) {
   view = next;
   $('search').value = '';
-  $('filter-status').value = '';
+  $('filter-status').value = next === 'all' ? 'open' : '';
   $('filter-date').value = '';
   $('filter-section').value = '';
   render();
