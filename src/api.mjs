@@ -139,7 +139,8 @@ export function createApp({ store, secret, assets }) {
       } else if (remove) {
         if (!await store.deleteTask(id, revision(body.revision))) fail(409, 'Запись уже изменилась. Закройте карточку и откройте её снова.');
       } else {
-        const { sectionId, task } = parseTask(body);
+        const taskBody = id ? body : { notes: '', deadline: '', ...body };
+        const { sectionId, task } = parseTask(taskBody);
         if (!await store.saveTask(id, id ? revision(body.revision) : null, sectionId, task)) {
           fail(409, 'Запись уже изменилась. Закройте карточку и откройте её снова.');
         }
