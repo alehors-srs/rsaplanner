@@ -41,6 +41,26 @@ const task = {
 
 for (const useWorker of [false, true]) {
   const runtime = useWorker ? 'Worker binding' : 'SQLite';
+  test(runtime + ' creates a task without notes or a deadline', async t => {
+    const call = fixture(t, useWorker);
+    assert.equal((await call('/api/sections', 'POST', { name: 'Работа', color: 'blue' })).status, 201);
+    const { sections: [{ id: sectionId }] } = await (await call('/api/state')).json();
+    const form = {
+      title: task.title, kind: 'task', sectionId, planned: task.planned,
+      time: '', endTime: '', done: false, steps: []
+    };
+
+    assert.equal((await call('/api/tasks', 'POST', { ...form, notes: null })).status, 400);
+    assert.equal((await call('/api/tasks', 'POST', { ...form, deadline: '2026-02-30' })).status, 400);
+    assert.equal((await call('/api/tasks', 'POST', form)).status, 201);
+
+    const { tasks } = await (await call('/api/state')).json();
+    assert.equal(tasks.length, 1);
+    const [{ id, revision, ...saved }] = tasks;
+    assert.deepEqual(saved, { ...form, notes: '', deadline: '' });
+    assert.equal((await call('/api/tasks/' + id, 'PUT', { ...form, revision })).status, 400);
+  });
+
   test(runtime + ' protects site and API, rejects cross-origin writes', async t => {
     const call = fixture(t, useWorker);
     assert.equal((await call('/', 'GET', undefined, { Authorization: '' })).status, 401);
