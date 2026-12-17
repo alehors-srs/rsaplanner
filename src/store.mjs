@@ -1,6 +1,26 @@
 // Both runtimes supply the same two SQL operations.
 export function createStore(db) {
   return {
+    async createSession(hash, now, expiresAt) {
+      await db.run('DELETE FROM sessions WHERE expires_at <= ?', now);
+      await db.run('INSERT INTO sessions (token_hash, signed_in_at, expires_at) VALUES (?, ?, ?)', hash, now, expiresAt);
+    },
+    async hasSession(hash, now) {
+      const rows = await db.all('SELECT 1 FROM sessions WHERE token_hash = ? AND expires_at > ?', hash, now);
+      return rows.length > 0;
+    },
+    async renewSession(hash, now, idleLimit, absoluteLimit) {
+      const [session] = await db.all(`
+        UPDATE sessions
+        SET expires_at = MAX(expires_at, MIN(?, signed_in_at + ?))
+        WHERE token_hash = ? AND expires_at > ?
+        RETURNING expires_at
+      `, now + idleLimit, absoluteLimit, hash, now);
+      return session?.expires_at;
+    },
+    revokeSession(hash) {
+      return db.run('DELETE FROM sessions WHERE token_hash = ?', hash);
+    },
     async snapshot() {
       const rows = await db.all(`
         SELECT 'section' AS kind, id, name, color, NULL AS section_id, NULL AS revision, NULL AS data FROM sections

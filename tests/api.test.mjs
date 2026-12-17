@@ -8,29 +8,65 @@ import worker from '../src/worker.mjs';
 
 const origin = 'https://planner.example';
 const secret = 'local_test_password_long_enough';
-const auth = 'Basic ' + btoa('planner:' + secret);
+const day = 86400000;
+const start = Date.UTC(2026, 11, 1, 12);
+const visit = { 'X-Planner-Visit': '1' };
+const otherOrigin = { Origin: 'https://other.example' };
 
-function fixture(t, useWorker) {
+function fixture(t, useWorker, { beforeQuery, baseUrl = origin } = {}) {
   const db = new DatabaseSync(':memory:');
   t.after(() => db.close());
-  db.exec(readFileSync(new URL('../migrations/0001_initial.sql', import.meta.url), 'utf8'));
+  for (const migration of ['0001_initial.sql', '0002_sessions.sql']) {
+    db.exec(readFileSync(new URL('../migrations/' + migration, import.meta.url), 'utf8'));
+  }
   const assets = () => new Response('Planner');
-  const store = createStore({
-    all: (sql, ...values) => db.prepare(sql).all(...values),
+  const adapter = {
+    async all(sql, ...values) {
+      if (beforeQuery) await beforeQuery(sql);
+      return db.prepare(sql).all(...values);
+    },
     run: (sql, ...values) => db.prepare(sql).run(...values).changes
-  });
+  };
+  let password = secret;
+  const store = createStore(adapter);
   const app = useWorker ? request => worker.fetch(request, {
-    PLANNER_PASSWORD: secret, ASSETS: { fetch: assets },
+    PLANNER_PASSWORD: password, ASSETS: { fetch: assets },
     DB: { prepare: sql => ({ bind: (...values) => ({
-      all: () => ({ results: db.prepare(sql).all(...values) }),
+      all: async () => ({ results: await adapter.all(sql, ...values) }),
       run: () => ({ meta: db.prepare(sql).run(...values) })
     }) }) }
-  }) : createApp({ store, secret, assets });
-  return (path, method = 'GET', data, extra = {}) => app(new Request(origin + path, {
+  }) : request => createApp({ store, secret: password, assets })(request);
+  const request = (path, method = 'GET', data, extra = {}) => app(new Request(baseUrl + path, {
     method,
-    headers: { Authorization: auth, Origin: origin, 'Content-Type': 'application/json', ...extra },
-    body: data && JSON.stringify(data)
+    headers: {
+      Origin: baseUrl,
+      'Content-Type': data instanceof URLSearchParams ? 'application/x-www-form-urlencoded' : 'application/json',
+      ...extra
+    },
+    body: data instanceof URLSearchParams ? data : data && JSON.stringify(data)
   }));
+  const signIn = (fields = {}, extra = {}) => request('/login', 'POST', new URLSearchParams({
+    username: 'planner', password, ...fields
+  }), extra);
+  return {
+    request, signIn, db,
+    setPassword(value) { password = value; },
+    async browser(fields) {
+      const response = await signIn(fields);
+      assert.equal(response.status, 303);
+      assert.equal(response.headers.get('Location'), '/');
+      const cookie = response.headers.get('Set-Cookie');
+      const Cookie = cookie.split(';')[0];
+      return {
+        cookie, token: Cookie.split('=')[1],
+        call: (path, method, data, extra) => request(path, method, data, { Cookie, ...extra })
+      };
+    }
+  };
+}
+
+function expiry(cookie) {
+  return Date.parse(/; Expires=([^;]+)/.exec(cookie)?.[1]);
 }
 
 const task = {
@@ -42,7 +78,7 @@ const task = {
 for (const useWorker of [false, true]) {
   const runtime = useWorker ? 'Worker binding' : 'SQLite';
   test(runtime + ' creates a task without notes or a deadline', async t => {
-    const call = fixture(t, useWorker);
+    const { call } = await fixture(t, useWorker).browser();
     assert.equal((await call('/api/sections', 'POST', { name: 'Работа', color: 'blue' })).status, 201);
     const { sections: [{ id: sectionId }] } = await (await call('/api/state')).json();
     const form = {
@@ -62,15 +98,25 @@ for (const useWorker of [false, true]) {
   });
 
   test(runtime + ' protects site and API, rejects cross-origin writes', async t => {
-    const call = fixture(t, useWorker);
-    assert.equal((await call('/', 'GET', undefined, { Authorization: '' })).status, 401);
-    assert.equal((await call('/api/export', 'GET', undefined, { Authorization: 'Basic eDp5' })).status, 401);
+    const { request, signIn, browser } = fixture(t, useWorker);
+    const login = await request('/');
+    assert.equal(login.status, 200);
+    assert.match(await login.text(), /Запомнить на этом устройстве/);
+    assert.equal((await request('/style.css')).status, 200);
+    const exportResponse = await request('/api/export', 'GET', undefined, { Authorization: 'Basic ' + btoa('planner:' + secret) });
+    assert.equal(exportResponse.status, 401);
+    assert.equal(exportResponse.headers.has('WWW-Authenticate'), false);
+    assert.equal((await request('/api/tasks', 'POST', task)).status, 401);
+    assert.equal((await signIn({ password: 'wrong' })).status, 401);
+    assert.equal((await signIn({ username: 'other' })).status, 401);
+    assert.equal((await signIn({}, otherOrigin)).status, 403);
+    const { call } = await browser();
     assert.equal((await call('/')).headers.get('Cache-Control'), 'no-store');
-    assert.equal((await call('/api/sections', 'POST', { name: 'Работа', color: 'blue' }, { Origin: 'https://other.example' })).status, 403);
+    assert.equal((await call('/api/sections', 'POST', { name: 'Работа', color: 'blue' }, otherOrigin)).status, 403);
   });
 
   test(runtime + ' persists sections, tasks, events and detects stale edits', async t => {
-    const call = fixture(t, useWorker);
+    const { call } = await fixture(t, useWorker).browser();
     assert.equal((await call('/api/sections', 'POST', { name: 'Работа', color: 'blue' })).status, 201);
     const initial = await (await call('/api/state')).json();
     const [{ id: sectionId }] = initial.sections;
@@ -89,4 +135,108 @@ for (const useWorker of [false, true]) {
     assert.equal((await call(path, 'DELETE', { revision: 2 })).status, 200);
     assert.equal((await (await call('/api/state')).json()).tasks.length, 1);
   });
+
+  test(runtime + ' renews a remembered session only on planner visits and expires after 30 idle days', async t => {
+    t.mock.timers.enable({ apis: ['Date'], now: start });
+    const { browser, db } = fixture(t, useWorker);
+    const { cookie, call, token } = await browser({ remember: 'yes' });
+    assert.match(cookie, /; Path=\/; HttpOnly; SameSite=Lax; Secure;/);
+    assert.equal(expiry(cookie), start + 30 * day);
+    const stored = () => db.prepare('SELECT * FROM sessions').get();
+    assert.notEqual(stored().token_hash, token);
+    assert.equal(stored().signed_in_at, start);
+    t.mock.timers.setTime(start + 20 * day);
+    assert.equal((await call('/')).status, 200);
+    for (const path of ['/style.css', '/app.js', '/api/export', '/api/state']) {
+      const response = await call(path);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.has('Set-Cookie'), false);
+      assert.equal(stored().expires_at, start + 30 * day);
+    }
+    const renewed = await call('/api/state', 'GET', undefined, visit);
+    assert.equal(renewed.status, 200);
+    assert.equal(expiry(renewed.headers.get('Set-Cookie')), start + 50 * day);
+    assert.equal(stored().expires_at, start + 50 * day);
+    t.mock.timers.setTime(start + 50 * day);
+    assert.equal((await call('/api/state', 'GET', undefined, visit)).status, 401);
+    assert.equal((await call('/api/export')).status, 401);
+    assert.match(await (await call('/')).text(), /Войти/);
+    const fresh = await browser({ remember: 'yes' });
+    assert.equal((await fresh.call('/api/state')).status, 200);
+  });
+
+  for (const remember of [true, false]) {
+    test(runtime + ' caps continued visits at 180 days (remember=' + remember + ')', async t => {
+      t.mock.timers.enable({ apis: ['Date'], now: start });
+      const { browser, db } = fixture(t, useWorker);
+      const { cookie, call } = await browser(remember ? { remember: 'yes' } : {});
+      if (!remember) assert.doesNotMatch(cookie, /Max-Age|Expires/i);
+      for (const elapsed of [25, 50, 75, 100, 125, 150, 175, 179]) {
+        t.mock.timers.setTime(start + elapsed * day);
+        const response = await call('/api/state', 'GET', undefined, visit);
+        assert.equal(response.status, 200);
+        const expiresAt = start + Math.min(elapsed + 30, 180) * day;
+        assert.equal(db.prepare('SELECT expires_at FROM sessions').get().expires_at, expiresAt);
+        if (remember) assert.equal(expiry(response.headers.get('Set-Cookie')), expiresAt);
+        else assert.equal(response.headers.has('Set-Cookie'), false);
+      }
+      t.mock.timers.setTime(start + 180 * day);
+      assert.equal((await call('/api/state', 'GET', undefined, visit)).status, 401);
+    });
+  }
+
+  test(runtime + ' keeps the later expiry when tab renewals reach SQL out of order', async t => {
+    t.mock.timers.enable({ apis: ['Date'], now: start });
+    const waiting = Promise.withResolvers();
+    const release = Promise.withResolvers();
+    let paused = false;
+    const { browser } = fixture(t, useWorker, {
+      async beforeQuery(sql) {
+        if (!paused && sql.includes('UPDATE sessions')) {
+          paused = true;
+          waiting.resolve();
+          await release.promise;
+        }
+      }
+    });
+    const { call } = await browser({ remember: 'yes' });
+    t.mock.timers.setTime(start + day);
+    const first = call('/api/state', 'GET', undefined, visit);
+    await waiting.promise;
+    try {
+      t.mock.timers.setTime(start + 2 * day);
+      const second = await call('/api/state', 'GET', undefined, visit);
+      assert.equal(expiry(second.headers.get('Set-Cookie')), start + 32 * day);
+    } finally {
+      release.resolve();
+    }
+    assert.equal(expiry((await first).headers.get('Set-Cookie')), start + 32 * day);
+  });
+
+  test(runtime + ' revokes just one browser on logout and all sessions on password change', async t => {
+    const { browser, setPassword, signIn } = fixture(t, useWorker);
+    const first = await browser({ remember: 'yes' });
+    const second = await browser();
+    const third = await browser({ remember: 'yes' });
+    assert.equal((await first.call('/api/logout', 'POST', undefined, otherOrigin)).status, 403);
+    assert.equal((await first.call('/api/state')).status, 200);
+    const logout = await first.call('/api/logout', 'POST');
+    assert.equal(logout.status, 204);
+    assert.match(logout.headers.get('Set-Cookie'), /^planner_session=;.*Max-Age=0/);
+    assert.equal((await first.call('/api/state', 'GET', undefined, visit)).status, 401);
+    assert.equal((await first.call('/api/export')).status, 401);
+    assert.equal((await second.call('/api/state')).status, 200);
+    setPassword(secret + '_changed');
+    assert.equal((await second.call('/api/state')).status, 401);
+    assert.equal((await third.call('/api/export')).status, 401);
+    assert.equal((await signIn({ password: secret })).status, 401);
+    const fresh = await browser();
+    assert.equal((await fresh.call('/api/state')).status, 200);
+  });
 }
+
+test('localhost accepts the cookie over HTTP', async t => {
+  const { cookie, call } = await fixture(t, false, { baseUrl: 'http://localhost:8787' }).browser({ remember: 'yes' });
+  assert.doesNotMatch(cookie, /; Secure/);
+  assert.equal((await call('/api/state')).status, 200);
+});
