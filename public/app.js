@@ -153,6 +153,10 @@ function chronological(a, b) {
     a.time.localeCompare(b.time) || a.title.localeCompare(b.title, 'ru');
 }
 
+function matchesStatus(task, status) {
+  return !status || task.done === (status === 'done');
+}
+
 function renderList() {
   const search = $('search').value.trim().toLocaleLowerCase('ru');
   const sectionId = view === 'all' ? $('filter-section').value : view;
@@ -160,7 +164,7 @@ function renderList() {
   const dateFilter = $('filter-date').value;
   const tasks = snapshot.tasks.filter(task =>
     (!sectionId || task.sectionId === sectionId) &&
-    (!status || task.done === (status === 'done')) &&
+    matchesStatus(task, status) &&
     (!dateFilter || Boolean(task.planned) === (dateFilter === 'scheduled')) &&
     (!search || task.title.toLocaleLowerCase('ru').includes(search))
   ).sort(chronological);
@@ -235,9 +239,10 @@ function renderCalendar() {
   const date = localDate(selected);
   const start = mode === 'month' ? monday(new Date(date.getFullYear(), date.getMonth(), 1, 12)) : monday(date);
   const days = mode === 'month' ? 42 : 7;
+  const status = $('filter-status').value;
   const byDate = new Map();
   for (const task of [...snapshot.tasks].sort(chronological)) {
-    if (!task.planned) continue;
+    if (!task.planned || !matchesStatus(task, status)) continue;
     if (!byDate.has(task.planned)) byDate.set(task.planned, []);
     byDate.get(task.planned).push(task);
   }
@@ -247,6 +252,7 @@ function renderCalendar() {
   const grid = $('grid');
   grid.hidden = mode === 'day';
   grid.className = 'calendar-grid';
+  grid.dataset.mode = mode;
   grid.replaceChildren();
   if (mode !== 'day') {
     for (const day of ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']) grid.append(element('div', day, 'weekday'));
@@ -305,7 +311,7 @@ function render() {
   $('calendar').hidden = view !== 'calendar';
   $('list').hidden = view === 'calendar';
   $('edit-section').hidden = !section;
-  $('list-filters').hidden = view === 'calendar';
+  $('date-filter-label').hidden = view === 'calendar';
   $('section-filter-label').hidden = view !== 'all';
   $('new-task').disabled = !ready;
   $('add-day').disabled = !ready;
@@ -564,7 +570,11 @@ for (const control of $('modes').querySelectorAll('button')) control.onclick = (
   mode = control.dataset.mode;
   renderCalendar();
 };
-for (const id of ['search', 'filter-status', 'filter-date']) $(id).oninput = renderList;
+for (const id of ['search', 'filter-date']) $(id).oninput = renderList;
+$('filter-status').oninput = () => {
+  if (view === 'calendar') renderCalendar();
+  else renderList();
+};
 $('filter-section').oninput = () => {
   renderList();
   updateQuickSection();
