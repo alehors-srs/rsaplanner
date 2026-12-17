@@ -426,11 +426,9 @@ function updateQuickSection() {
   indicateQuickChoice(quickSection, 'Раздел новой задачи', sectionOf(section.value)?.name);
 }
 
-function setQuickDate(value) {
-  quickTaskForm.elements.planned.value = value;
+function updateQuickDate() {
+  const value = quickTaskForm.elements.planned.value;
   indicateQuickChoice(quickDate, 'Дата новой задачи', value && fullDate.format(localDate(value)));
-  closeDisclosure(quickDate);
-  quickTitle.focus();
 }
 
 function openQuickOptions() {
@@ -439,7 +437,7 @@ function openQuickOptions() {
 
 quickTitle.addEventListener('focus', openQuickOptions);
 quickTitle.addEventListener('click', openQuickOptions);
-quickTaskForm.elements.planned.onchange = event => setQuickDate(event.target.value);
+quickTaskForm.elements.planned.onchange = updateQuickDate;
 for (const control of quickDate.querySelectorAll('[data-quick-date]')) {
   control.onclick = () => {
     const today = new Date();
@@ -448,7 +446,10 @@ for (const control of quickDate.querySelectorAll('[data-quick-date]')) {
       tomorrow: shift(today, 1),
       'next-monday': shift(monday(today), 7)
     };
-    setQuickDate(dayKey(dates[control.dataset.quickDate]));
+    quickTaskForm.elements.planned.value = dayKey(dates[control.dataset.quickDate]);
+    updateQuickDate();
+    closeDisclosure(quickDate);
+    quickTitle.focus();
   };
 }
 
@@ -486,7 +487,7 @@ quickTaskForm.onsubmit = async event => {
     closeQuickOptions();
     quickTaskForm.reset();
     sectionId.removeAttribute('data-chosen');
-    indicateQuickChoice(quickDate, 'Дата новой задачи', '');
+    updateQuickDate();
     updateQuickSection();
     await refresh();
     quickStatus.textContent = 'Задача создана.';
