@@ -22,12 +22,12 @@
           <div class="side-heading"><span>Разделы</span><button id="new-section" type="button" aria-label="Создать раздел">＋</button></div>
           <div id="sections" class="section-links" role="group" aria-label="Разделы"></div>
           <button id="edit-section" type="button" hidden>Настроить раздел</button>
-          <div id="list-filters" class="menu-filters">
+          <div class="menu-filters">
             <label>Статус<select id="filter-status">
               <option value="">Любой статус</option><option value="open" selected>Открытые</option><option value="done">Завершённые</option>
             </select></label>
             <label id="section-filter-label">Раздел<select id="filter-section"></select></label>
-            <label>Дата<select id="filter-date">
+            <label id="date-filter-label">Дата<select id="filter-date">
               <option value="">Любая дата</option><option value="scheduled">Запланированные</option><option value="unscheduled">Без даты</option>
             </select></label>
           </div>
