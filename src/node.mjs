@@ -8,7 +8,9 @@ import { createStore } from './store.mjs';
 const origin = new URL(process.env.PLANNER_ORIGIN || 'http://localhost:8787').origin;
 const db = new DatabaseSync(process.env.PLANNER_DB || 'planner.sqlite');
 db.exec('PRAGMA busy_timeout = 3000; PRAGMA journal_mode = WAL;');
-db.exec(readFileSync(new URL('../migrations/0001_initial.sql', import.meta.url), 'utf8'));
+for (const migration of ['0001_initial.sql', '0002_sessions.sql']) {
+  db.exec(readFileSync(new URL('../migrations/' + migration, import.meta.url), 'utf8'));
+}
 const store = createStore({
   all: (sql, ...values) => db.prepare(sql).all(...values),
   run: (sql, ...values) => db.prepare(sql).run(...values).changes

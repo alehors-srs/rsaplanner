@@ -4,22 +4,87 @@ const headers = {
   'Referrer-Policy': 'no-referrer',
   'Content-Security-Policy': "default-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
 };
+const idleLimit = 30 * 24 * 60 * 60 * 1000;
+const absoluteLimit = 180 * 24 * 60 * 60 * 1000;
+const cookieName = 'planner_session';
+const loginAssets = new Set(['/style.css', '/icon.svg']);
+const encoder = new TextEncoder();
 
 function fail(status, message) {
   throw Object.assign(new Error(message), { status });
 }
 
-async function authorized(request, secret) {
-  const match = /^Basic ([A-Za-z0-9+/=]+)$/i.exec(request.headers.get('Authorization') || '');
-  if (!match) return false;
-  let credentials;
-  try { credentials = atob(match[1]); } catch { return false; }
-  const encoder = new TextEncoder();
+async function validCredentials(form, secret) {
+  if (form.get('username') !== 'planner') return false;
   const digest = async value => new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(value)));
-  const [given, expected] = await Promise.all([digest(credentials), digest('planner:' + secret)]);
+  const [given, expected] = await Promise.all([digest(form.get('password') || ''), digest(secret)]);
   let mismatch = 0;
   for (let i = 0; i < given.length; i++) mismatch |= given[i] ^ expected[i];
   return mismatch === 0;
+}
+
+const hex = bytes => Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+
+function newToken(remember) {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  // Keep the persistence flag inside the opaque token so the database only needs its hash and dates.
+  bytes[0] = (bytes[0] & 127) | (remember ? 128 : 0);
+  return hex(bytes);
+}
+
+function readToken(request) {
+  const cookie = request.headers.get('Cookie') || '';
+  return /(?:^|;\s*)planner_session=([a-f0-9]{64})(?=;|$)/.exec(cookie)?.[1];
+}
+
+async function tokenHash(token, secret) {
+  // Changing the password changes all lookups without storing a password verifier in the database.
+  const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return hex(new Uint8Array(await crypto.subtle.sign('HMAC', key, encoder.encode('planner-session:' + token))));
+}
+
+function sessionCookie(url, token, expiresAt) {
+  const secure = url.protocol === 'https:' ? '; Secure' : '';
+  const expires = expiresAt === undefined ? '' : '; Expires=' + new Date(expiresAt).toUTCString();
+  return cookieName + '=' + token + '; Path=/; HttpOnly; SameSite=Lax' + secure + expires;
+}
+
+function loginPage(method, invalid = false, remember = false) {
+  const body = `<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f6fa">
+  <title>Вход в ежедневник</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="login-page">
+  <main class="login-card">
+    <div class="brand"><img src="/icon.svg" width="42" height="42" alt=""><h1>Ежедневник</h1></div>
+    <form method="post" action="/login">
+      <label>Логин<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+      <label>Пароль<input name="password" type="password" autocomplete="current-password" required></label>
+      <label class="check"><input name="remember" type="checkbox" value="yes"${remember ? ' checked' : ''}> Запомнить на этом устройстве</label>
+      ${invalid ? '<p class="error" role="alert">Неверный логин или пароль.</p>' : ''}
+      <button class="primary" type="submit">Войти</button>
+    </form>
+  </main>
+</body>
+</html>`;
+  return new Response(method === 'HEAD' ? null : body, {
+    status: invalid ? 401 : 200,
+    // A native form POST needs its same-origin Origin header for the login check.
+    headers: { ...headers, 'Referrer-Policy': 'same-origin', 'Content-Type': 'text/html; charset=utf-8' }
+  });
+}
+
+async function serveAsset(assets, request) {
+  const asset = await assets(request);
+  const merged = new Headers(asset.headers);
+  for (const [key, value] of Object.entries(headers)) merged.set(key, value);
+  return new Response(asset.body, { status: asset.status, headers: merged });
 }
 
 function field(value, max, required = false) {
@@ -73,11 +138,11 @@ function parseTask(body) {
   return { sectionId, task };
 }
 
-async function readBody(request, url) {
-  if (request.headers.get('Origin') !== url.origin ||
-      !/^application\/json(?:;|$)/i.test(request.headers.get('Content-Type') || '')) {
-    fail(403, 'Запрос отклонён.');
-  }
+function requireSameOrigin(request, url) {
+  if (request.headers.get('Origin') !== url.origin) fail(403, 'Запрос отклонён.');
+}
+
+async function readText(request, limit) {
   const reader = request.body?.getReader();
   if (!reader) fail(400, 'Пустой запрос.');
   const decoder = new TextDecoder();
@@ -87,14 +152,23 @@ async function readBody(request, url) {
     const { done, value } = await reader.read();
     if (done) break;
     bytes += value.byteLength;
-    if (bytes > 65536) {
+    if (bytes > limit) {
       await reader.cancel();
       fail(413, 'Запрос слишком большой.');
     }
     raw += decoder.decode(value, { stream: true });
   }
+  return raw + decoder.decode();
+}
+
+async function readBody(request, url) {
+  requireSameOrigin(request, url);
+  if (!/^application\/json(?:;|$)/i.test(request.headers.get('Content-Type') || '')) {
+    fail(403, 'Запрос отклонён.');
+  }
+  const raw = await readText(request, 65536);
   let body;
-  try { body = JSON.parse(raw + decoder.decode()); } catch { fail(400, 'Некорректный JSON.'); }
+  try { body = JSON.parse(raw); } catch { fail(400, 'Некорректный JSON.'); }
   if (!body || typeof body !== 'object' || Array.isArray(body)) fail(400, 'Некорректные данные.');
   return body;
 }
@@ -106,24 +180,60 @@ export function createApp({ store, secret, assets }) {
     if (!secret || !/^[A-Za-z0-9_-]{24,128}$/.test(secret)) {
       return json({ error: 'Настройте PLANNER_PASSWORD перед запуском.' }, 503);
     }
-    if (!(await authorized(request, secret))) {
-      return new Response('Войдите в ежедневник.', {
-        status: 401,
-        headers: { ...headers, 'WWW-Authenticate': 'Basic realm="RSA Planner", charset="UTF-8"' }
-      });
-    }
     const { pathname } = url;
     const { method } = request;
+    const isApi = pathname.startsWith('/api/');
+    const isRead = method === 'GET' || method === 'HEAD';
+    const unauthorized = () => json({ error: 'Войдите в ежедневник.' }, 401);
     try {
-      if (!pathname.startsWith('/api/')) {
-        if (method !== 'GET' && method !== 'HEAD') return json({ error: 'Метод недоступен.' }, 405);
-        const asset = await assets(request);
-        const merged = new Headers(asset.headers);
-        for (const [key, value] of Object.entries(headers)) merged.set(key, value);
-        return new Response(asset.body, { status: asset.status, headers: merged });
+      if (isRead && loginAssets.has(pathname)) return await serveAsset(assets, request);
+      const token = readToken(request);
+      const hash = token && await tokenHash(token, secret);
+      if (method === 'POST' && pathname === '/login') {
+        requireSameOrigin(request, url);
+        if (!/^application\/x-www-form-urlencoded(?:;|$)/i.test(request.headers.get('Content-Type') || '')) {
+          fail(403, 'Запрос отклонён.');
+        }
+        const form = new URLSearchParams(await readText(request, 4096));
+        const remember = form.get('remember') === 'yes';
+        if (!await validCredentials(form, secret)) return loginPage(method, true, remember);
+        const nextToken = newToken(remember);
+        const nextHash = await tokenHash(nextToken, secret);
+        const now = Date.now();
+        const expiresAt = now + idleLimit;
+        await store.createSession(nextHash, now, expiresAt);
+        if (hash) await store.revokeSession(hash);
+        return new Response(null, {
+          status: 303,
+          headers: { ...headers, Location: '/', 'Set-Cookie': sessionCookie(url, nextToken, remember ? expiresAt : undefined) }
+        });
+      }
+      if (method === 'POST' && pathname === '/api/logout') {
+        requireSameOrigin(request, url);
+        if (hash) await store.revokeSession(hash);
+        return new Response(null, {
+          status: 204,
+          headers: { ...headers, 'Set-Cookie': sessionCookie(url, '', 0) + '; Max-Age=0' }
+        });
+      }
+      if (!hash || !await store.hasSession(hash, Date.now())) {
+        if (!isApi && isRead) return loginPage(method);
+        return unauthorized();
+      }
+      if (!isApi) {
+        if (!isRead) return json({ error: 'Метод недоступен.' }, 405);
+        return await serveAsset(assets, request);
       }
       if (method === 'GET' && (pathname === '/api/state' || pathname === '/api/export')) {
-        return json({ version: 1, ...(await store.snapshot()) });
+        const data = { version: 1, ...(await store.snapshot()) };
+        if (pathname === '/api/state' && request.headers.get('X-Planner-Visit') === '1') {
+          const expiresAt = await store.renewSession(hash, Date.now(), idleLimit, absoluteLimit);
+          if (expiresAt === undefined) return unauthorized();
+          if (parseInt(token[0], 16) >= 8) {
+            return Response.json(data, { headers: { ...headers, 'Set-Cookie': sessionCookie(url, token, expiresAt) } });
+          }
+        }
+        return json(data);
       }
       const match = /^\/api\/(tasks|sections)(?:\/([a-f0-9-]{36}))?$/.exec(pathname);
       if (!match) return json({ error: 'Страница не найдена.' }, 404);

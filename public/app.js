@@ -52,24 +52,39 @@ function button(text, action, className) {
   return node;
 }
 
-async function api(path, method = 'GET', data) {
+// Serialize cookie updates across tabs so late responses cannot shorten the browser's expiry.
+function withSessionLock(action) {
+  return navigator.locks ? navigator.locks.request('planner-session', action) : action();
+}
+
+async function api(path, method = 'GET', data, visit = false) {
+  const headers = {};
+  if (data) headers['Content-Type'] = 'application/json';
+  if (visit) headers['X-Planner-Visit'] = '1';
   const response = await fetch('/api/' + path, {
-    method, cache: 'no-store',
-    ...(data && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    method, cache: 'no-store', headers,
+    ...(data && { body: JSON.stringify(data) })
   });
+  if (response.status === 401) {
+    location.replace('/');
+    throw new Error('Войдите в ежедневник.');
+  }
+  if (response.status === 204) return;
   if (!response.headers.get('Content-Type')?.includes('application/json')) {
-    throw new Error(response.status === 401 ? 'Нужно войти в ежедневник.' : 'Сервер вернул неожиданный ответ.');
+    throw new Error('Сервер вернул неожиданный ответ.');
   }
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || 'Запрос не выполнен.');
   return result;
 }
 
-async function refresh() {
-  if (calendarDrag || calendarSaving) return;
+async function refresh(visit = false) {
+  if (!visit && (calendarDrag || calendarSaving)) return;
   const version = ++requestVersion;
   try {
-    const result = await api('state');
+    const result = visit
+      ? await withSessionLock(() => api('state', 'GET', undefined, !document.hidden))
+      : await api('state');
     if (version !== requestVersion || calendarDrag || calendarSaving) return;
     snapshot = result;
     ready = true;
@@ -611,6 +626,18 @@ $('export').onclick = async () => {
     $('status').textContent = error.message;
   }
 };
+$('logout').onclick = async event => {
+  const control = event.currentTarget;
+  control.disabled = true;
+  try {
+    await withSessionLock(() => api('logout', 'POST'));
+    location.replace('/');
+  } catch (error) {
+    closeDisclosure(plannerMenu, true);
+    $('status').textContent = error.message;
+    control.disabled = false;
+  }
+};
 document.addEventListener('focusin', event => {
   if (!quickTaskForm.contains(event.target)) closeQuickOptions();
 });
@@ -632,7 +659,12 @@ document.addEventListener('keydown', event => {
     closeQuickOptions();
   }
 });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
-window.addEventListener('focus', refresh);
-window.addEventListener('online', refresh);
-refresh();
+function refreshActiveTab() {
+  if (!document.hidden) refresh(true);
+}
+
+document.addEventListener('visibilitychange', refreshActiveTab);
+window.addEventListener('focus', refreshActiveTab);
+window.addEventListener('pageshow', event => { if (event.persisted) refreshActiveTab(); });
+window.addEventListener('online', () => refresh());
+refresh(!document.hidden);
