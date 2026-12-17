@@ -438,6 +438,11 @@ function openQuickOptions() {
 quickTitle.addEventListener('focus', openQuickOptions);
 quickTitle.addEventListener('click', openQuickOptions);
 quickTaskForm.elements.planned.onchange = updateQuickDate;
+quickTaskForm.elements.planned.onblur = event => {
+  if (event.target.value && !quickDate.contains(event.relatedTarget)) {
+    closeDisclosure(quickDate);
+  }
+};
 for (const control of quickDate.querySelectorAll('[data-quick-date]')) {
   control.onclick = () => {
     const today = new Date();
