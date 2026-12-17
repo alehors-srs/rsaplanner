@@ -62,14 +62,23 @@
       </div>
       <form id="quick-task" class="quick-task" hidden>
         <input name="title" aria-label="Название задачи" placeholder="Название задачи" required maxlength="160" enterkeyhint="done">
-        <details id="quick-date" name="quick-task-options">
-          <summary class="icon-control" aria-label="Дата новой задачи" title="Дата новой задачи"><span aria-hidden="true">🗓</span></summary>
-          <div class="quick-picker"><label>Дата новой задачи<input name="planned" type="date"></label></div>
-        </details>
-        <details id="quick-section" name="quick-task-options">
-          <summary class="icon-control" aria-label="Раздел новой задачи" title="Раздел новой задачи"><span aria-hidden="true">📁</span></summary>
-          <div class="quick-picker"><label>Раздел новой задачи<select name="sectionId"></select></label></div>
-        </details>
+        <div id="quick-task-options" class="quick-task-options" hidden>
+          <details id="quick-date" name="quick-task-options">
+            <summary class="icon-control" aria-label="Дата новой задачи" title="Дата новой задачи"><span aria-hidden="true">🗓</span></summary>
+            <div class="quick-picker">
+              <div class="quick-date-shortcuts">
+                <button type="button" data-quick-date="today">Сегодня</button>
+                <button type="button" data-quick-date="tomorrow">Завтра</button>
+                <button type="button" data-quick-date="next-monday">Следующий пн</button>
+              </div>
+              <label>Дата новой задачи<input name="planned" type="date"></label>
+            </div>
+          </details>
+          <details id="quick-section" name="quick-task-options">
+            <summary class="icon-control" aria-label="Раздел новой задачи" title="Раздел новой задачи"><span aria-hidden="true">📁</span></summary>
+            <div class="quick-picker"><label>Раздел новой задачи<select name="sectionId"></select></label></div>
+          </details>
+        </div>
         <button type="submit" hidden>Создать задачу</button>
         <p id="quick-task-status" role="status"></p>
       </form>

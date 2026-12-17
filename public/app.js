@@ -31,6 +31,8 @@ const sectionDialog = $('section-dialog');
 const sectionForm = $('section-form');
 const plannerMenu = $('planner-menu');
 const quickTaskForm = $('quick-task');
+const quickTitle = quickTaskForm.elements.title;
+const quickOptions = $('quick-task-options');
 const quickDate = $('quick-date');
 const quickSection = $('quick-section');
 const quickStatus = $('quick-task-status');
@@ -403,6 +405,12 @@ function closeDisclosure(details, restoreFocus = false) {
   if (restoreFocus) details.querySelector('summary').focus();
 }
 
+function closeQuickOptions() {
+  closeDisclosure(quickDate);
+  closeDisclosure(quickSection);
+  quickOptions.hidden = true;
+}
+
 function indicateQuickChoice(details, label, value) {
   const control = details.querySelector('summary');
   control.toggleAttribute('data-selected', Boolean(value));
@@ -418,18 +426,37 @@ function updateQuickSection() {
   indicateQuickChoice(quickSection, 'Раздел новой задачи', sectionOf(section.value)?.name);
 }
 
-quickTaskForm.elements.planned.onchange = event => {
-  const value = event.target.value;
+function setQuickDate(value) {
+  quickTaskForm.elements.planned.value = value;
   indicateQuickChoice(quickDate, 'Дата новой задачи', value && fullDate.format(localDate(value)));
   closeDisclosure(quickDate);
-  quickTaskForm.elements.title.focus();
-};
+  quickTitle.focus();
+}
+
+function openQuickOptions() {
+  quickOptions.hidden = false;
+}
+
+quickTitle.addEventListener('focus', openQuickOptions);
+quickTitle.addEventListener('click', openQuickOptions);
+quickTaskForm.elements.planned.onchange = event => setQuickDate(event.target.value);
+for (const control of quickDate.querySelectorAll('[data-quick-date]')) {
+  control.onclick = () => {
+    const today = new Date();
+    const dates = {
+      today,
+      tomorrow: shift(today, 1),
+      'next-monday': shift(monday(today), 7)
+    };
+    setQuickDate(dayKey(dates[control.dataset.quickDate]));
+  };
+}
 
 quickTaskForm.elements.sectionId.onchange = event => {
   event.target.setAttribute('data-chosen', '');
   updateQuickSection();
   closeDisclosure(quickSection);
-  quickTaskForm.elements.title.focus();
+  quickTitle.focus();
 };
 
 quickTaskForm.onsubmit = async event => {
@@ -449,7 +476,9 @@ quickTaskForm.onsubmit = async event => {
   };
   quickTaskForm.setAttribute('aria-busy', 'true');
   title.readOnly = true;
-  quickDate.inert = quickSection.inert = true;
+  quickOptions.inert = true;
+  closeDisclosure(quickDate);
+  closeDisclosure(quickSection);
   quickStatus.textContent = '';
   try {
     await api('tasks', 'POST', data);
@@ -464,7 +493,7 @@ quickTaskForm.onsubmit = async event => {
   } finally {
     quickTaskForm.removeAttribute('aria-busy');
     title.readOnly = false;
-    quickDate.inert = quickSection.inert = false;
+    quickOptions.inert = false;
   }
 };
 
@@ -564,7 +593,11 @@ $('export').onclick = async () => {
     $('status').textContent = error.message;
   }
 };
+document.addEventListener('focusin', event => {
+  if (!quickTaskForm.contains(event.target)) closeQuickOptions();
+});
 document.addEventListener('pointerdown', event => {
+  if (!quickTaskForm.contains(event.target)) closeQuickOptions();
   for (const details of disclosures) {
     if (!details.contains(event.target)) closeDisclosure(details);
   }
@@ -572,9 +605,14 @@ document.addEventListener('pointerdown', event => {
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape') return;
   const details = disclosures.find(item => item.open && item.contains(event.target));
-  if (!details) return;
-  event.preventDefault();
-  closeDisclosure(details, true);
+  if (details) {
+    event.preventDefault();
+    closeDisclosure(details, true);
+  } else if (!quickOptions.hidden && quickTaskForm.contains(event.target)) {
+    event.preventDefault();
+    quickTitle.focus();
+    closeQuickOptions();
+  }
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 window.addEventListener('focus', refresh);
