@@ -120,7 +120,25 @@ h3 { font-size: 15px; }
 .quick-picker { inset-inline-start: 0; width: min(100%, 18rem); display: grid; gap: 8px; }
 .quick-picker input, .quick-picker select { width: 100%; }
 #quick-date .quick-picker, #quick-date label { grid-template-columns: minmax(0, 1fr); }
-#quick-date input { display: block; min-inline-size: 0; max-inline-size: 100%; }
+.quick-date-field {
+  min-inline-size: 0;
+  overflow: clip;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+}
+.quick-date-field:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.quick-date-field input {
+  display: block;
+  -webkit-appearance: none;
+  appearance: none;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: 44px;
+  border: 0;
+  background: transparent;
+  outline: none;
+}
 .quick-date-shortcuts { display: flex; flex-wrap: wrap; gap: 4px; }
 .quick-date-shortcuts button { padding-inline: 8px; }
 .quick-task .icon-control[data-selected] { background: #eceaff; border-color: var(--accent); }
