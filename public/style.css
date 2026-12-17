@@ -113,15 +113,16 @@ h3 { font-size: 15px; }
 .empty { padding: 12px 0; color: var(--muted); }
 .filters { justify-content: flex-start; }
 .quick-task {
-  position: relative;
-  grid-template-columns: minmax(0, 1fr) auto auto;
   gap: 6px;
   margin-bottom: 10px;
 }
-.quick-picker { inset-inline-end: 0; width: min(100%, 16rem); }
+.quick-task-options { position: relative; display: flex; gap: 6px; }
+.quick-picker { inset-inline-start: 0; width: min(100%, 18rem); display: grid; gap: 8px; }
 .quick-picker input, .quick-picker select { width: 100%; }
+.quick-date-shortcuts { display: flex; flex-wrap: wrap; gap: 4px; }
+.quick-date-shortcuts button { padding-inline: 8px; }
 .quick-task .icon-control[data-selected] { background: #eceaff; border-color: var(--accent); }
-#quick-task-status { grid-column: 1 / -1; color: var(--muted); }
+#quick-task-status { color: var(--muted); }
 #quick-task-status:empty { display: none; }
 dialog { border: 1px solid var(--line); border-radius: 16px; width: min(calc(100% - 20px), 620px); max-height: 90dvh; color: inherit; padding: 18px; }
 dialog::backdrop { background: #151b37a0; }
@@ -135,12 +136,17 @@ form { gap: 12px; }
 .error, .danger { color: #a22a3a; }
 .dialog-foot { justify-content: flex-end; }
 @media (max-width: 740px) {
+  html { overflow-x: clip; }
   body { display: block; }
+  input, select, textarea { max-inline-size: 100%; }
+  input:not([type=checkbox]), select, textarea { font-size: max(16px, 1rem); }
+  .page-head { flex-wrap: wrap; }
   .sidebar { padding: 12px 14px; border-right: 0; border-bottom: 1px solid var(--line); }
   .brand { margin-bottom: 9px; }
   .main-nav { flex-direction: row; flex-wrap: wrap; align-items: center; }
   main { padding-top: 16px; }
   .day { min-height: 51px; padding: 1px; text-align: center; }
+  .day-number { min-width: 0; max-width: 100%; }
   .chip, .more { display: none; }
   .day-count { display: block; color: var(--accent); font-size: .75rem; }
 }
