@@ -482,6 +482,8 @@ quickTaskForm.onsubmit = async event => {
   quickStatus.textContent = '';
   try {
     await api('tasks', 'POST', data);
+    title.blur();
+    closeQuickOptions();
     quickTaskForm.reset();
     sectionId.removeAttribute('data-chosen');
     indicateQuickChoice(quickDate, 'Дата новой задачи', '');
