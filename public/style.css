@@ -119,6 +119,8 @@ h3 { font-size: 15px; }
 .quick-task-options { position: relative; display: flex; gap: 6px; }
 .quick-picker { inset-inline-start: 0; width: min(100%, 18rem); display: grid; gap: 8px; }
 .quick-picker input, .quick-picker select { width: 100%; }
+#quick-date .quick-picker, #quick-date label { grid-template-columns: minmax(0, 1fr); }
+#quick-date input { display: block; min-inline-size: 0; max-inline-size: 100%; }
 .quick-date-shortcuts { display: flex; flex-wrap: wrap; gap: 4px; }
 .quick-date-shortcuts button { padding-inline: 8px; }
 .quick-task .icon-control[data-selected] { background: #eceaff; border-color: var(--accent); }
