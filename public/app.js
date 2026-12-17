@@ -29,6 +29,12 @@ const taskDialog = $('task-dialog');
 const taskForm = $('task-form');
 const sectionDialog = $('section-dialog');
 const sectionForm = $('section-form');
+const plannerMenu = $('planner-menu');
+const quickTaskForm = $('quick-task');
+const quickDate = $('quick-date');
+const quickSection = $('quick-section');
+const quickStatus = $('quick-task-status');
+const disclosures = [plannerMenu, quickDate, quickSection];
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -82,25 +88,23 @@ function options(select, first) {
   if (sectionOf(previous)) select.value = previous;
 }
 
-function entry(task, { step, taskList = false } = {}) {
-  const record = step || task;
+function entry(task, { taskList = false } = {}) {
   const section = sectionOf(task.sectionId);
-  const title = step ? step.title : task.title;
   const isListTask = taskList && task.kind === 'task';
   const progress = isListTask && task.steps.length
     ? task.steps.filter(step => step.done).length + ' из ' + task.steps.length
     : '';
-  const item = button('', () => openTask(task), 'entry' + (record.done ? ' done' : ''));
+  const item = button('', () => openTask(task), 'entry' + (task.done ? ' done' : ''));
   const dateInfo = [
-    record.planned && shortDate.format(localDate(record.planned)),
-    !step && task.time && (task.endTime ? task.time + '–' + task.endTime : task.time),
-    !step && task.deadline && 'до ' + shortDate.format(localDate(task.deadline)),
-    step ? 'Подзадача · ' + task.title : task.kind === 'event' ? 'Событие' : 'Задача',
+    task.planned && shortDate.format(localDate(task.planned)),
+    task.time && (task.endTime ? task.time + '–' + task.endTime : task.time),
+    task.deadline && 'до ' + shortDate.format(localDate(task.deadline)),
+    task.kind === 'event' ? 'Событие' : 'Задача',
     section?.name,
     progress
   ].filter(Boolean).join(' · ');
   const text = element('span');
-  text.append(element('strong', title, 'entry-title'), element('small', dateInfo));
+  text.append(element('strong', task.title, 'entry-title'), element('small', dateInfo));
   item.append(element('i', '', 'dot ' + (section?.color || '')), text);
   if (!isListTask || task.done) return item;
   const row = element('div', '', 'entry-row');
@@ -135,7 +139,7 @@ async function completeTask(task, checkbox) {
     completingTasks.delete(task.id);
     if (view !== 'calendar') {
       renderList();
-      if (hadFocus && document.activeElement === document.body) $('filter-status').focus();
+      if (hadFocus && document.activeElement === document.body) quickTaskForm.elements.title.focus();
     } else if (!calendarDrag && !calendarSaving) {
       renderCalendar();
     }
@@ -171,14 +175,14 @@ function clearCalendarDrag() {
   }
 }
 
-function makeCalendarDraggable(node, task, step) {
+function makeCalendarDraggable(node, task) {
   node.draggable = !calendarSaving;
   node.addEventListener('dragstart', event => {
     if (calendarSaving) {
       event.preventDefault();
       return;
     }
-    calendarDrag = { task, stepIndex: step ? task.steps.indexOf(step) : -1 };
+    calendarDrag = task;
     requestVersion++;
     event.dataTransfer.effectAllowed = 'move';
     event.dataTransfer.setData('text/plain', task.id);
@@ -187,19 +191,14 @@ function makeCalendarDraggable(node, task, step) {
   node.addEventListener('dragend', clearCalendarDrag);
 }
 
-async function moveCalendarRecord(drag, planned) {
-  const { task, stepIndex } = drag;
-  const original = stepIndex < 0 ? task : task.steps[stepIndex];
-  if (calendarSaving || original.planned === planned) return;
-  const updated = { ...task };
-  if (stepIndex < 0) updated.planned = planned;
-  else updated.steps = task.steps.map((step, index) => index === stepIndex ? { ...step, planned } : step);
+async function moveCalendarRecord(task, planned) {
+  if (calendarSaving || task.planned === planned) return;
   calendarSaving = true;
   requestVersion++;
   $('status').textContent = 'Сохранение новой даты…';
   let failure;
   try {
-    await api('tasks/' + task.id, 'PUT', updated);
+    await api('tasks/' + task.id, 'PUT', { ...task, planned });
   } catch (error) {
     failure = error;
   } finally {
@@ -224,9 +223,9 @@ function makeCalendarDropTarget(cell, planned) {
   cell.addEventListener('drop', event => {
     if (!calendarDrag || calendarSaving) return;
     event.preventDefault();
-    const drag = calendarDrag;
+    const task = calendarDrag;
     clearCalendarDrag();
-    moveCalendarRecord(drag, planned);
+    moveCalendarRecord(task, planned);
   });
 }
 
@@ -235,14 +234,10 @@ function renderCalendar() {
   const start = mode === 'month' ? monday(new Date(date.getFullYear(), date.getMonth(), 1, 12)) : monday(date);
   const days = mode === 'month' ? 42 : 7;
   const byDate = new Map();
-  function add(key, value) {
-    if (!key) return;
-    if (!byDate.has(key)) byDate.set(key, []);
-    byDate.get(key).push(value);
-  }
   for (const task of [...snapshot.tasks].sort(chronological)) {
-    add(task.planned, { task });
-    for (const step of task.steps) add(step.planned, { task, step });
+    if (!task.planned) continue;
+    if (!byDate.has(task.planned)) byDate.set(task.planned, []);
+    byDate.get(task.planned).push(task);
   }
   $('period').textContent = mode === 'month' ? monthName.format(date) : mode === 'week'
     ? shortDate.format(start) + ' — ' + shortDate.format(shift(start, 6)) : fullDate.format(date);
@@ -271,17 +266,16 @@ function renderCalendar() {
       pick.setAttribute('aria-pressed', String(selected === key));
       if (dayKey() === key) pick.setAttribute('aria-current', 'date');
       cell.append(pick);
-      for (const { task, step } of records.slice(0, 2)) {
-        const record = step || task;
-        const label = (!step && task.time ? task.time + ' ' : '') + record.title;
+      for (const task of records.slice(0, 2)) {
+        const label = (task.time ? task.time + ' ' : '') + task.title;
         const section = sectionOf(task.sectionId);
         const chip = button(
           label,
           () => openTask(task),
-          'chip ' + (section?.color || '') + (record.done ? ' done' : '')
+          'chip ' + (section?.color || '') + (task.done ? ' done' : '')
         );
         chip.title = label;
-        makeCalendarDraggable(chip, task, step);
+        makeCalendarDraggable(chip, task);
         cell.append(chip);
       }
       if (records.length > 2) cell.append(element('small', 'Ещё ' + (records.length - 2), 'more'));
@@ -291,9 +285,9 @@ function renderCalendar() {
   }
   const dayRecords = byDate.get(selected) || [];
   $('agenda-list').replaceChildren(...(dayRecords.length
-    ? dayRecords.map(({ task, step }) => {
-      const item = entry(task, { step });
-      makeCalendarDraggable(item, task, step);
+    ? dayRecords.map(task => {
+      const item = entry(task);
+      makeCalendarDraggable(item, task);
       return item;
     })
     : [element('p', 'На этот день ничего не запланировано.', 'empty')]));
@@ -309,9 +303,11 @@ function render() {
   $('calendar').hidden = view !== 'calendar';
   $('list').hidden = view === 'calendar';
   $('edit-section').hidden = !section;
-  $('filter-section').hidden = view !== 'all';
+  $('list-filters').hidden = view === 'calendar';
+  $('section-filter-label').hidden = view !== 'all';
   $('new-task').disabled = !ready;
   $('add-day').disabled = !ready;
+  quickTaskForm.hidden = !ready;
   $('sections').replaceChildren(...snapshot.sections.map(item => {
     const node = button('', () => show(item.id));
     node.dataset.view = item.id;
@@ -323,11 +319,14 @@ function render() {
     else control.removeAttribute('aria-current');
   }
   options($('filter-section'), 'Все разделы');
+  options(quickTaskForm.elements.sectionId, 'Без раздела');
+  updateQuickSection();
   if (view === 'calendar') renderCalendar();
   else renderList();
 }
 
 function show(next) {
+  closeDisclosure(plannerMenu, plannerMenu.contains(document.activeElement));
   view = next;
   $('search').value = '';
   $('filter-status').value = 'open';
@@ -360,13 +359,11 @@ function addStep(step = {}) {
   title.placeholder = 'Подзадача';
   title.value = step.title || '';
   title.setAttribute('aria-label', 'Название подзадачи');
-  const planned = element('input');
-  planned.type = 'date';
-  planned.value = step.planned || '';
-  planned.setAttribute('aria-label', 'Дата подзадачи');
+  // Keep historical subtask dates in saved data and exports.
+  row.dataset.planned = step.planned || '';
   const remove = button('×', () => row.remove());
   remove.setAttribute('aria-label', 'Удалить подзадачу');
-  row.append(done, title, planned, remove);
+  row.append(done, title, remove);
   $('steps').append(row);
   return title;
 }
@@ -400,6 +397,77 @@ function openSection(section) {
   sectionDialog.showModal();
 }
 
+function closeDisclosure(details, restoreFocus = false) {
+  if (!details.open) return;
+  details.open = false;
+  if (restoreFocus) details.querySelector('summary').focus();
+}
+
+function indicateQuickChoice(details, label, value) {
+  const control = details.querySelector('summary');
+  control.toggleAttribute('data-selected', Boolean(value));
+  control.title = value ? label + ': ' + value : label;
+  control.setAttribute('aria-label', control.title);
+}
+
+function updateQuickSection() {
+  const section = quickTaskForm.elements.sectionId;
+  if (!section.hasAttribute('data-chosen')) {
+    section.value = sectionOf(view)?.id || $('filter-section').value;
+  }
+  indicateQuickChoice(quickSection, 'Раздел новой задачи', sectionOf(section.value)?.name);
+}
+
+quickTaskForm.elements.planned.onchange = event => {
+  const value = event.target.value;
+  indicateQuickChoice(quickDate, 'Дата новой задачи', value && fullDate.format(localDate(value)));
+  closeDisclosure(quickDate);
+  quickTaskForm.elements.title.focus();
+};
+
+quickTaskForm.elements.sectionId.onchange = event => {
+  event.target.setAttribute('data-chosen', '');
+  updateQuickSection();
+  closeDisclosure(quickSection);
+  quickTaskForm.elements.title.focus();
+};
+
+quickTaskForm.onsubmit = async event => {
+  event.preventDefault();
+  if (quickTaskForm.hasAttribute('aria-busy')) return;
+  const { title, planned, sectionId } = quickTaskForm.elements;
+  const name = title.value.trim();
+  if (!name) {
+    quickStatus.textContent = 'Введите название задачи.';
+    title.focus();
+    return;
+  }
+
+  const data = {
+    title: name, kind: 'task', planned: planned.value, sectionId: sectionId.value || null,
+    time: '', endTime: '', done: false, steps: []
+  };
+  quickTaskForm.setAttribute('aria-busy', 'true');
+  title.readOnly = true;
+  quickDate.inert = quickSection.inert = true;
+  quickStatus.textContent = '';
+  try {
+    await api('tasks', 'POST', data);
+    quickTaskForm.reset();
+    sectionId.removeAttribute('data-chosen');
+    indicateQuickChoice(quickDate, 'Дата новой задачи', '');
+    updateQuickSection();
+    await refresh();
+    quickStatus.textContent = 'Задача создана.';
+  } catch (error) {
+    quickStatus.textContent = 'Не удалось создать задачу. ' + error.message;
+  } finally {
+    quickTaskForm.removeAttribute('aria-busy');
+    title.readOnly = false;
+    quickDate.inert = quickSection.inert = false;
+  }
+};
+
 async function submit(form, action) {
   if (form.dataset.busy) return;
   form.dataset.busy = 'true';
@@ -427,8 +495,8 @@ taskForm.onsubmit = event => {
   data.sectionId ||= null;
   data.done = taskForm.elements.done.checked;
   data.steps = [...$('steps').children].map(row => {
-    const [done, title, planned] = row.querySelectorAll('input');
-    return { done: done.checked, title: title.value, planned: planned.value };
+    const [done, title] = row.querySelectorAll('input');
+    return { done: done.checked, title: title.value, planned: row.dataset.planned };
   });
   if (currentTask) {
     data.revision = currentTask.revision;
@@ -459,13 +527,23 @@ for (const control of $('modes').querySelectorAll('button')) control.onclick = (
   mode = control.dataset.mode;
   renderCalendar();
 };
-for (const id of ['search', 'filter-status', 'filter-date', 'filter-section']) $(id).oninput = renderList;
+for (const id of ['search', 'filter-status', 'filter-date']) $(id).oninput = renderList;
+$('filter-section').oninput = () => {
+  renderList();
+  updateQuickSection();
+};
 $('new-task').onclick = () => openTask(null, {
   planned: view === 'calendar' ? selected : '', sectionId: sectionOf(view)?.id
 });
 $('add-day').onclick = () => openTask(null, { planned: selected });
-$('new-section').onclick = () => openSection();
-$('edit-section').onclick = () => openSection(sectionOf(view));
+$('new-section').onclick = () => {
+  closeDisclosure(plannerMenu, true);
+  openSection();
+};
+$('edit-section').onclick = () => {
+  closeDisclosure(plannerMenu, true);
+  openSection(sectionOf(view));
+};
 $('add-step').onclick = () => addStep()?.focus();
 $('prev').onclick = () => move(-1);
 $('next').onclick = () => move(1);
@@ -486,6 +564,18 @@ $('export').onclick = async () => {
     $('status').textContent = error.message;
   }
 };
+document.addEventListener('pointerdown', event => {
+  for (const details of disclosures) {
+    if (!details.contains(event.target)) closeDisclosure(details);
+  }
+});
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  const details = disclosures.find(item => item.open && item.contains(event.target));
+  if (!details) return;
+  event.preventDefault();
+  closeDisclosure(details, true);
+});
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 window.addEventListener('focus', refresh);
 window.addEventListener('online', refresh);

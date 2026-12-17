@@ -22,13 +22,48 @@ textarea { resize: vertical; }
 .brand { display: flex; align-items: center; gap: 10px; margin: 0 0 30px; }
 .brand strong { font-size: 19px; }
 small { color: var(--muted); display: block; }
-nav { display: flex; flex-direction: column; gap: 4px; }
-nav button { text-align: left; border-color: transparent; overflow-wrap: anywhere; }
-nav button[aria-current], [data-mode][aria-pressed=true] { background: #eceaff; color: #362caa; font-weight: 650; }
+.main-nav, .section-links { display: flex; flex-direction: column; gap: 4px; }
+.main-nav { position: relative; }
+.main-nav > button, .section-links button { text-align: left; border-color: transparent; overflow-wrap: anywhere; }
+[data-view][aria-current], [data-mode][aria-pressed=true] { background: #eceaff; color: #362caa; font-weight: 650; }
+.icon-control {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+  cursor: pointer;
+  list-style: none;
+  font-size: 19px;
+  line-height: 1;
+}
+.icon-control::-webkit-details-marker { display: none; }
+.icon-control:hover, details[open] > .icon-control { border-color: var(--accent); }
+.menu-panel, .quick-picker {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + 6px);
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 8px 24px #20274126;
+}
+.menu-panel {
+  inset-inline-start: 0;
+  display: grid;
+  gap: 10px;
+  width: min(18rem, calc(100vw - 28px));
+  max-height: 65dvh;
+  overflow: auto;
+}
+.menu-filters { display: grid; gap: 8px; border-block: 1px solid var(--line); padding-block: 10px; }
+.menu-filters select { width: 100%; }
 .side-heading, .page-head, .toolbar, .dialog-head, .dialog-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.side-heading { margin: 22px 0 6px; padding-left: 10px; color: var(--muted); }
+.side-heading { color: var(--muted); }
 .side-heading button { min-height: 30px; padding: 0 8px; }
-.export { margin-top: 24px; }
 main { width: min(100%, 1320px); margin: 0 auto; padding: 28px clamp(14px, 3vw, 44px); }
 h1, h2, h3, p { margin: 0; }
 h1 { font-size: clamp(26px, 4vw, 42px); overflow-wrap: anywhere; }
@@ -77,6 +112,17 @@ h3 { font-size: 15px; }
 .pink { --tag: #b94079; }
 .empty { padding: 12px 0; color: var(--muted); }
 .filters { justify-content: flex-start; }
+.quick-task {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.quick-picker { inset-inline-end: 0; width: min(100%, 16rem); }
+.quick-picker input, .quick-picker select { width: 100%; }
+.quick-task .icon-control[data-selected] { background: #eceaff; border-color: var(--accent); }
+#quick-task-status { grid-column: 1 / -1; color: var(--muted); }
+#quick-task-status:empty { display: none; }
 dialog { border: 1px solid var(--line); border-radius: 16px; width: min(calc(100% - 20px), 620px); max-height: 90dvh; color: inherit; padding: 18px; }
 dialog::backdrop { background: #151b37a0; }
 form, label { display: grid; gap: 5px; }
@@ -84,7 +130,7 @@ form { gap: 12px; }
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .check { display: flex; align-items: center; }
 .check input, .step input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
-.step { display: grid; grid-template-columns: auto minmax(60px, 1fr) minmax(100px, 135px) auto; align-items: center; gap: 5px; margin-bottom: 5px; }
+.step { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 5px; margin-bottom: 5px; }
 .step button { padding-inline: 7px; }
 .error, .danger { color: #a22a3a; }
 .dialog-foot { justify-content: flex-end; }
@@ -92,9 +138,7 @@ form { gap: 12px; }
   body { display: block; }
   .sidebar { padding: 12px 14px; border-right: 0; border-bottom: 1px solid var(--line); }
   .brand { margin-bottom: 9px; }
-  nav { flex-direction: row; flex-wrap: wrap; }
-  .side-heading { margin: 5px 0 0; padding-left: 0; justify-content: flex-start; }
-  .export { margin-top: 6px; }
+  .main-nav { flex-direction: row; flex-wrap: wrap; align-items: center; }
   main { padding-top: 16px; }
   .day { min-height: 51px; padding: 1px; text-align: center; }
   .chip, .more { display: none; }
