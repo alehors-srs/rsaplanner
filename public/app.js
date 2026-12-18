@@ -1,3 +1,5 @@
+import { dashboard, greeting, matchesTitle } from './today.js';
+
 const $ = id => document.getElementById(id);
 const fullDate = new Intl.DateTimeFormat('ru', { dateStyle: 'full' });
 const monthName = new Intl.DateTimeFormat('ru', { month: 'long', year: 'numeric' });
@@ -15,8 +17,9 @@ function shift(date, days) {
 }
 const monday = date => shift(date, -(date.getDay() + 6) % 7);
 let selected = dayKey();
-let mode = matchMedia('(max-width: 740px)').matches ? 'day' : 'month';
-let view = 'all';
+const mobile = matchMedia('(max-width: 767px)');
+let mode = mobile.matches ? 'day' : 'month';
+let view = 'today';
 let snapshot = { sections: [], tasks: [] };
 let currentTask;
 let currentSection;
@@ -111,7 +114,7 @@ function options(select, first) {
   if (sectionOf(previous)) select.value = previous;
 }
 
-function entry(task, { taskList = false } = {}) {
+function entry(task, { taskList = false, compact = false } = {}) {
   const section = sectionOf(task.sectionId);
   const isListTask = taskList && task.kind === 'task';
   const completing = completingTasks.has(task.id);
@@ -120,24 +123,35 @@ function entry(task, { taskList = false } = {}) {
     : '';
   const item = button('', () => openTask(task), 'entry' + (task.done || completing ? ' done' : ''));
   item.disabled = completing;
-  const dateInfo = [
-    task.planned && shortDate.format(localDate(task.planned)),
-    task.time && (task.endTime ? task.time + '–' + task.endTime : task.time),
-    task.deadline && 'до ' + shortDate.format(localDate(task.deadline)),
-    task.kind === 'event' ? 'Событие' : 'Задача',
-    section?.name,
-    progress
-  ].filter(Boolean).join(' · ');
-  const text = element('span');
-  text.append(element('strong', task.title, 'entry-title'), element('small', dateInfo));
-  item.append(element('i', '', 'dot ' + (section?.color || '')), text);
-  if (!isListTask || (task.done && !completing)) return item;
+  const title = element('strong', task.title, 'entry-title');
+  if (compact) {
+    const event = task.kind === 'event';
+    const time = task.time && (task.endTime ? task.time + ' – ' + task.endTime : task.time);
+    if (event) item.append(element('i', '', 'dot ' + (section?.color || '')), element('span', time || 'Весь день', 'time'));
+    item.append(title);
+    if (progress) item.append(element('small', progress));
+    if (section) item.append(element('span', section.name, 'tag ' + section.color));
+    if (time && !event) item.append(element('span', time, 'time'));
+  } else {
+    const dateInfo = [
+      task.planned && shortDate.format(localDate(task.planned)),
+      task.time && (task.endTime ? task.time + '–' + task.endTime : task.time),
+      task.deadline && 'до ' + shortDate.format(localDate(task.deadline)),
+      task.kind === 'event' ? 'Событие' : 'Задача',
+      section?.name,
+      progress
+    ].filter(Boolean).join(' · ');
+    const text = element('span');
+    text.append(title, element('small', dateInfo));
+    item.append(element('i', '', 'dot ' + (section?.color || '')), text);
+  }
+  if (!isListTask || (!compact && task.done && !completing)) return item;
   const row = element('div', '', 'entry-row');
   const label = element('label', '', 'entry-complete');
   const checkbox = element('input');
   checkbox.type = 'checkbox';
-  checkbox.disabled = completing;
-  checkbox.checked = completing;
+  checkbox.disabled = completing || task.done;
+  checkbox.checked = completing || task.done;
   checkbox.setAttribute('aria-label', 'Завершить задачу: ' + task.title);
   checkbox.onchange = () => completeTask(task);
   label.append(checkbox);
@@ -146,7 +160,8 @@ function entry(task, { taskList = false } = {}) {
 }
 
 function renderTaskView() {
-  if (view !== 'calendar') renderList();
+  if (view === 'today') renderToday();
+  else if (view !== 'calendar') renderList();
   else if (!calendarDrag && !calendarSaving) renderCalendar();
 }
 
@@ -205,7 +220,7 @@ function dateGroup(planned, today, tomorrow) {
 }
 
 function renderList() {
-  const search = $('search').value.trim().toLocaleLowerCase('ru');
+  const search = $('search').value;
   const sectionId = view === 'all' ? $('filter-section').value : view;
   const status = $('filter-status').value;
   const dateFilter = $('filter-date').value;
@@ -213,7 +228,7 @@ function renderList() {
     (!sectionId || task.sectionId === sectionId) &&
     matchesStatus(task, status) &&
     (!dateFilter || Boolean(task.planned) === (dateFilter === 'scheduled')) &&
-    (!search || task.title.toLocaleLowerCase('ru').includes(search))
+    matchesTitle(task, search)
   ).sort(chronological);
   const list = $('list-items');
   const now = new Date();
@@ -315,9 +330,10 @@ function renderCalendar() {
   const start = mode === 'month' ? monday(new Date(date.getFullYear(), date.getMonth(), 1, 12)) : monday(date);
   const days = mode === 'month' ? 42 : 7;
   const status = $('filter-status').value;
+  const search = $('search').value;
   const byDate = new Map();
   for (const task of [...snapshot.tasks].sort(chronological)) {
-    if (!task.planned || !matchesStatus(task, status)) continue;
+    if (!task.planned || !matchesStatus(task, status) || !matchesTitle(task, search)) continue;
     if (!byDate.has(task.planned)) byDate.set(task.planned, []);
     byDate.get(task.planned).push(task);
   }
@@ -381,26 +397,104 @@ function renderCalendar() {
   }
 }
 
+function renderMini(markers, date, today) {
+  const week = mobile.matches;
+  const first = new Date(date.getFullYear(), date.getMonth(), 1, 12);
+  const start = monday(week ? date : first);
+  const dates = $('dates');
+  dates.replaceChildren();
+  $('mini-title').textContent = week
+    ? (today === selected ? 'Сегодня' : shortDate.format(date)) : monthName.format(date);
+  const days = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+  if (!week) for (const day of days) dates.append(element('span', day));
+  for (let i = 0; i < (week ? 7 : 42); i++) {
+    const current = shift(start, i);
+    if (i >= 35 && i % 7 === 0 && current.getMonth() !== date.getMonth()) break;
+    const key = dayKey(current);
+    const pick = button('', () => {
+      selected = key;
+      renderToday();
+      dates.querySelector('[data-date="' + key + '"]')?.focus({ preventScroll: true });
+    });
+    pick.dataset.date = key;
+    pick.setAttribute('aria-label', fullDate.format(current) + (markers.has(key) ? ', есть записи' : ''));
+    pick.setAttribute('aria-pressed', String(selected === key));
+    if (today === key) pick.setAttribute('aria-current', 'date');
+    if (week) pick.append(element('small', days[i]));
+    else if (current.getMonth() !== date.getMonth()) pick.className = 'outside';
+    pick.append(String(current.getDate()));
+    const dots = element('span', '', 'markers');
+    for (const id of [...(markers.get(key) || [])].slice(0, 3)) {
+      dots.append(element('i', '', 'dot ' + (sectionOf(id)?.color || '')));
+    }
+    pick.append(dots);
+    dates.append(pick);
+  }
+}
+
+function renderToday() {
+  const now = new Date();
+  const today = dayKey(now);
+  const date = localDate(selected);
+  const current = selected === today;
+  const label = shortDate.format(date);
+  const time = now.toTimeString().slice(0, 5);
+  const data = dashboard(snapshot.tasks, selected, today, time, $('search').value);
+  $('heading').textContent = greeting(now.getHours()) + ' 👋';
+  $('today-label').textContent = fullDate.format(now);
+  renderMini(data.markers, date, today);
+  $('day-title').textContent = current ? 'Задачи на сегодня' : 'Задачи · ' + label;
+  $('event-title').textContent = current ? 'Ближайшие события' : 'События · ' + label;
+  $('score').textContent = data.total ? data.done + ' из ' + data.total : '';
+  $('progress-date').textContent = current ? 'Сегодня' : label;
+  const summary = $('summary');
+  summary.replaceChildren();
+  if (data.total) {
+    const ring = element('div', data.percent + '%', 'ring');
+    ring.style.setProperty('--value', data.percent + '%');
+    const caption = element('div', 'Выполнено задач');
+    caption.prepend(element('strong', $('score').textContent));
+    summary.append(ring, caption);
+  } else summary.append(element('p', 'Нет задач на этот день', 'empty'));
+
+  $('late').hidden = !data.overdue.length;
+  $('late').querySelector('summary').textContent = 'Просроченные задачи · ' + data.overdue.length;
+  $('overdue').replaceChildren(...data.overdue.sort(chronological).map(task => entry(task, { taskList: true })));
+  for (const [id, items, empty] of [
+    ['daily', data.tasks, 'На этот день задач нет'],
+    ['timeline', data.events, current ? 'Сегодня больше нет событий' : 'Нет событий']
+  ]) {
+    const rows = items.sort(chronological).map(task => entry(task, { taskList: true, compact: true }));
+    $(id).replaceChildren(...(rows.length ? rows : [element('p', $('search').value.trim() ? 'Совпадений нет' : empty, 'empty')]));
+  }
+}
+
 function render() {
   const section = sectionOf(view);
   $('today-label').textContent = fullDate.format(new Date());
   $('heading').textContent = section?.name || (view === 'calendar' ? 'Календарь' : 'Задачи');
   $('calendar').hidden = view !== 'calendar';
-  $('list').hidden = view === 'calendar';
-  $('search').hidden = view === 'calendar';
-  $('new-task').hidden = view !== 'calendar';
+  const home = view === 'today';
+  document.body.classList.toggle('home', home);
+  $('dashboard').hidden = !home;
+  $('list').hidden = home || view === 'calendar';
+  $('task-filters').hidden = !home;
+  $('filter-status').parentElement.hidden = home;
   $('edit-section').hidden = !section;
-  $('date-filter-label').hidden = view === 'calendar';
+  $('date-filter-label').hidden = home || view === 'calendar';
   $('section-filter-label').hidden = view !== 'all';
   $('new-task').disabled = !ready;
   $('add-day').disabled = !ready;
   quickTaskForm.hidden = !ready;
-  $('sections').replaceChildren(...snapshot.sections.map(item => {
+  function sectionLink(item) {
     const node = button('', () => show(item.id));
     node.dataset.view = item.id;
     node.append(element('i', '', 'dot ' + item.color), document.createTextNode(item.name));
     return node;
-  }));
+  }
+  $('sections').replaceChildren(...snapshot.sections.map(sectionLink));
+  $('shortcuts').replaceChildren(...snapshot.sections.map(sectionLink));
+  sectionsMenu.classList.toggle('active', Boolean(section));
   for (const control of document.querySelectorAll('[data-view]')) {
     if (control.dataset.view === view) control.setAttribute('aria-current', 'page');
     else control.removeAttribute('aria-current');
@@ -408,14 +502,15 @@ function render() {
   options($('filter-section'), 'Все разделы');
   renderQuickSectionChoices();
   updateQuickSection();
-  if (view === 'calendar') renderCalendar();
-  else renderList();
+  renderTaskView();
 }
 
 function show(next) {
   closeDisclosure(sectionsMenu, sectionsMenu.contains(document.activeElement));
   closeDisclosure(plannerMenu, plannerMenu.contains(document.activeElement));
   view = next;
+  if (view === 'today') selected = dayKey();
+  window.scrollTo(0, 0);
   $('search').value = '';
   $('filter-status').value = 'open';
   $('filter-date').value = '';
@@ -424,14 +519,15 @@ function show(next) {
 }
 
 function move(direction) {
+  const period = view === 'today' ? (mobile.matches ? 'week' : 'month') : mode;
   const date = localDate(selected);
-  if (mode === 'month') {
+  if (period === 'month') {
     const first = new Date(date.getFullYear(), date.getMonth() + direction, 1, 12);
     const last = new Date(first.getFullYear(), first.getMonth() + 1, 0, 12);
     first.setDate(Math.min(date.getDate(), last.getDate()));
     selected = dayKey(first);
-  } else selected = dayKey(shift(date, direction * (mode === 'week' ? 7 : 1)));
-  renderCalendar();
+  } else selected = dayKey(shift(date, direction * (period === 'week' ? 7 : 1)));
+  renderTaskView();
 }
 
 function addStep(step = {}) {
@@ -456,7 +552,9 @@ function addStep(step = {}) {
   row.dataset.planned = step.planned || '';
   const remove = button('×', () => row.remove());
   remove.setAttribute('aria-label', 'Удалить подзадачу');
-  row.append(done, title, remove);
+  const toggle = element('label', '', 'step-toggle');
+  toggle.append(done);
+  row.append(toggle, title, remove);
   $('steps').append(row);
   return title;
 }
@@ -714,17 +812,32 @@ for (const control of $('modes').querySelectorAll('button')) control.onclick = (
   mode = control.dataset.mode;
   renderCalendar();
 };
-for (const id of ['search', 'filter-date']) $(id).oninput = renderList;
-$('filter-status').oninput = () => {
-  if (view === 'calendar') renderCalendar();
-  else renderList();
+$('search').oninput = renderTaskView;
+$('filter-date').oninput = renderList;
+$('filter-status').oninput = renderTaskView;
+$('back').onclick = () => move(-1);
+$('forward').onclick = () => move(1);
+$('mini-title').onclick = () => show('calendar');
+$('day-add').onclick = () => openTask(null, { planned: selected });
+$('side-add').onclick = () => openSection();
+$('task-filters').onclick = () => {
+  show('all');
+  plannerMenu.open = true;
+  $('filter-status').focus();
 };
+$('actions').onclick = () => {
+  plannerMenu.open = true;
+  plannerMenu.querySelector('summary').focus();
+};
+mobile.addEventListener('change', () => {
+  if (ready && view === 'today') renderToday();
+});
 $('filter-section').oninput = () => {
   renderList();
   updateQuickSection();
 };
 $('new-task').onclick = () => openTask(null, {
-  planned: view === 'calendar' ? selected : '', sectionId: sectionOf(view)?.id
+  planned: view === 'calendar' || view === 'today' ? selected : '', sectionId: sectionOf(view)?.id
 });
 $('add-day').onclick = () => openTask(null, { planned: selected });
 $('new-section').onclick = () => {
@@ -788,6 +901,34 @@ document.addEventListener('keydown', event => {
     closeQuickOptions();
   }
 });
+// Some mobile keyboards shrink only the visual viewport, leaving the layout viewport unchanged.
+if (window.visualViewport) {
+  const viewport = window.visualViewport;
+  const syncDialog = () => {
+    const dialog = document.querySelector('dialog[open]');
+    if (!dialog || viewport.scale !== 1) return;
+    dialog.style.setProperty('--visible-height', viewport.height + 'px');
+    dialog.style.setProperty('--visible-top', viewport.offsetTop + 'px');
+  };
+  viewport.addEventListener('resize', syncDialog);
+  viewport.addEventListener('scroll', syncDialog);
+  for (const dialog of [taskDialog, sectionDialog]) {
+    dialog.addEventListener('focusin', syncDialog);
+  }
+}
+
+// Keep local dates and upcoming times current without polling the API.
+let lastDay = dayKey();
+setInterval(() => {
+  const today = dayKey();
+  if (view === 'today' && selected === lastDay) selected = today;
+  lastDay = today;
+  if (ready && !document.hidden && view === 'today' && !document.querySelector('dialog[open]')) {
+    const focus = document.activeElement;
+    if (!$('dashboard').contains(focus)) renderToday();
+  }
+}, 60000);
+
 function refreshActiveTab() {
   if (!document.hidden) refresh(true);
 }

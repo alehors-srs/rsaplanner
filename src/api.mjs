@@ -7,7 +7,10 @@ const headers = {
 const idleLimit = 30 * 24 * 60 * 60 * 1000;
 const absoluteLimit = 180 * 24 * 60 * 60 * 1000;
 const cookieName = 'planner_session';
-const loginAssets = new Set(['/style.css', '/icon.svg']);
+const loginAssets = new Set([
+  '/style.css', '/icon.svg', '/manifest.webmanifest', '/favicon.png', '/rsa.png',
+  '/apple-touch-icon.png', '/rsa-192.png', '/rsa-maskable.png', '/rsa-512.png'
+]);
 const encoder = new TextEncoder();
 
 function fail(status, message) {
@@ -54,15 +57,18 @@ function loginPage(method, invalid = false, remember = false) {
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f6fa">
-  <title>Вход в ежедневник</title>
-  <link rel="icon" href="/icon.svg">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#F3F6FB">
+  <title>Вход · rsaplanner</title>
+  <link rel="icon" href="/favicon.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="rsaplanner">
+  <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body class="login-page">
   <main class="login-card">
-    <div class="brand"><img src="/icon.svg" width="42" height="42" alt=""><h1>Ежедневник</h1></div>
+    <div class="brand"><img src="/rsa.png" width="42" height="42" alt=""><h1>rsaplanner</h1></div>
     <form method="post" action="/login">
       <label>Логин<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
       <label>Пароль<input name="password" type="password" autocomplete="current-password" required></label>

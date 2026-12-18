@@ -146,7 +146,14 @@ for (const useWorker of [false, true]) {
     const login = await request('/');
     assert.equal(login.status, 200);
     assert.match(await login.text(), /Запомнить на этом устройстве/);
-    assert.equal((await request('/style.css')).status, 200);
+    const manifest = JSON.parse(readFileSync(new URL('../public/manifest.webmanifest', import.meta.url), 'utf8'));
+    for (const path of ['/style.css', '/manifest.webmanifest', '/apple-touch-icon.png',
+      '/favicon.png', '/rsa.png', ...manifest.icons.map(icon => icon.src)]) {
+      const asset = await request(path);
+      assert.equal(await asset.text(), 'Planner', path);
+      assert.equal(asset.headers.get('Cache-Control'), 'no-store');
+    }
+    assert.match(await (await request('/today.js')).text(), /<form method="post"/);
     const exportResponse = await request('/api/export', 'GET', undefined, { Authorization: 'Basic ' + btoa('planner:' + secret) });
     assert.equal(exportResponse.status, 401);
     assert.equal(exportResponse.headers.has('WWW-Authenticate'), false);
