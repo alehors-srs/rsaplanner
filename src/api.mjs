@@ -126,10 +126,14 @@ function parseTask(body) {
   if (body.kind !== 'task' && body.kind !== 'event') fail(400, 'Некорректный тип записи.');
   if (body.kind === 'event' && !planned) fail(400, 'Укажите дату события.');
   const sectionId = body.sectionId === null ? null : field(body.sectionId, 36, true);
+  const repeat = body.repeat === undefined ? '' : body.repeat;
+  if (!['', 'daily', 'weekdays', 'weekly', 'monthly', 'yearly'].includes(repeat) || (repeat && body.kind !== 'task')) {
+    fail(400, 'Некорректный повтор задачи.');
+  }
   const task = {
     title: field(body.title, 160, true), notes: field(body.notes, 4000),
     kind: body.kind, planned, deadline: date(body.deadline), time, endTime,
-    done: boolean(body.done),
+    ...(repeat && { repeat }), done: boolean(body.done),
     steps: body.steps.map(step => {
       if (!step || typeof step !== 'object') fail(400, 'Некорректная подзадача.');
       return { title: field(step.title, 160, true), done: boolean(step.done), planned: date(step.planned) };
@@ -251,7 +255,8 @@ export function createApp({ store, secret, assets }) {
       } else {
         const taskBody = id ? body : { notes: '', deadline: '', ...body };
         const { sectionId, task } = parseTask(taskBody);
-        if (!await store.saveTask(id, id ? revision(body.revision) : null, sectionId, task)) {
+        const completedOn = date(body.completedOn ?? '');
+        if (!await store.saveTask(id, id ? revision(body.revision) : null, sectionId, task, completedOn)) {
           fail(409, 'Запись уже изменилась. Закройте карточку и откройте её снова.');
         }
       }

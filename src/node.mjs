@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { Readable } from 'node:stream';
 import { createApp } from './api.mjs';
-import { createStore } from './store.mjs';
+import { createStore, sqliteAdapter } from './store.mjs';
 
 const origin = new URL(process.env.PLANNER_ORIGIN || 'http://localhost:8787').origin;
 const db = new DatabaseSync(process.env.PLANNER_DB || 'planner.sqlite');
@@ -11,10 +11,7 @@ db.exec('PRAGMA busy_timeout = 3000; PRAGMA journal_mode = WAL;');
 for (const migration of ['0001_initial.sql', '0002_sessions.sql']) {
   db.exec(readFileSync(new URL('../migrations/' + migration, import.meta.url), 'utf8'));
 }
-const store = createStore({
-  all: (sql, ...values) => db.prepare(sql).all(...values),
-  run: (sql, ...values) => db.prepare(sql).run(...values).changes
-});
+const store = createStore(sqliteAdapter(db));
 const files = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/index.html', ['index.html', 'text/html; charset=utf-8']],

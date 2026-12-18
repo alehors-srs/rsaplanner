@@ -1,4 +1,31 @@
-// Both runtimes supply the same two SQL operations.
+function nextOccurrence(task, base, anchorDay) {
+  const next = new Date(base + 'T00:00:00Z');
+  if (task.repeat === 'monthly' || task.repeat === 'yearly') {
+    const months = task.repeat === 'monthly' ? 1 : 12;
+    next.setUTCMonth(next.getUTCMonth() + months + 1, 0);
+    next.setUTCDate(Math.min(anchorDay, next.getUTCDate()));
+  } else {
+    next.setUTCDate(next.getUTCDate() + (task.repeat === 'weekly' ? 7 : 1));
+    while (task.repeat === 'weekdays' && [0, 6].includes(next.getUTCDay())) {
+      next.setUTCDate(next.getUTCDate() + 1);
+    }
+  }
+  const offset = next.getTime() - Date.parse(base + 'T00:00:00Z');
+  const shiftDate = value => {
+    if (!value) return '';
+    const result = new Date(Date.parse(value + 'T00:00:00Z') + offset).toISOString();
+    if (result.startsWith('+')) {
+      throw Object.assign(new Error('Дата следующего повтора выходит за допустимый диапазон.'), { status: 400 });
+    }
+    return result.slice(0, 10);
+  };
+  return {
+    ...task, planned: shiftDate(base), deadline: shiftDate(task.deadline), done: false,
+    steps: task.steps.map(step => ({ ...step, planned: shiftDate(step.planned), done: false })),
+    repeatAnchor: anchorDay
+  };
+}
+
 export function createStore(db) {
   return {
     async createSession(hash, now, expiresAt) {
@@ -39,18 +66,53 @@ export function createStore(db) {
       if (id) return db.run('UPDATE sections SET name = ?, color = ? WHERE id = ?', name, color, id);
       return db.run('INSERT INTO sections VALUES (?, ?, ?)', crypto.randomUUID(), name, color);
     },
-    async saveTask(id, revision, sectionId, task) {
-      const data = JSON.stringify(task);
-      if (id) {
-        return db.run(
-          'UPDATE tasks SET section_id = ?, data = ?, revision = revision + 1 WHERE id = ? AND revision = ?',
-          sectionId, data, id, revision
-        );
+    async saveTask(id, revision, sectionId, task, completedOn) {
+      if (!id) {
+        return db.run('INSERT INTO tasks VALUES (?, ?, 1, ?)', crypto.randomUUID(), sectionId, JSON.stringify(task));
       }
-      return db.run('INSERT INTO tasks VALUES (?, ?, 1, ?)', crypto.randomUUID(), sectionId, data);
+      const [row] = await db.all('SELECT data FROM tasks WHERE id = ? AND revision = ?', id, revision);
+      if (!row) return 0;
+      const previous = JSON.parse(row.data);
+      if (previous.repeat === task.repeat && previous.planned === task.planned && previous.repeatAnchor) {
+        task.repeatAnchor = previous.repeatAnchor;
+      }
+      if (previous.successorId) task.successorId = previous.successorId;
+      const update = 'UPDATE tasks SET section_id = ?, data = ?, revision = revision + 1 WHERE id = ? AND revision = ?';
+      if (!task.repeat || !task.done || previous.done || task.successorId) {
+        return db.run(update, sectionId, JSON.stringify(task), id, revision);
+      }
+      const base = task.planned || completedOn || new Date().toISOString().slice(0, 10);
+      const successor = nextOccurrence(task, base, task.repeatAnchor || Number(base.slice(-2)));
+      task.successorId = crypto.randomUUID();
+      // The revision guard also covers a competing edit between the read and the transaction.
+      const insert = `INSERT INTO tasks (id, section_id, revision, data)
+        SELECT ?, ?, 1, ? FROM tasks WHERE id = ? AND revision = ?`;
+      const changes = await db.batch([
+        [insert, task.successorId, sectionId, JSON.stringify(successor), id, revision],
+        [update, sectionId, JSON.stringify(task), id, revision]
+      ]);
+      return changes[1];
     },
     deleteTask(id, revision) {
       return db.run('DELETE FROM tasks WHERE id = ? AND revision = ?', id, revision);
     }
+  };
+}
+
+export function sqliteAdapter(db) {
+  return {
+    batch(commands) {
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const changes = commands.map(([sql, ...values]) => db.prepare(sql).run(...values).changes);
+        db.exec('COMMIT');
+        return changes;
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+    },
+    all: (sql, ...values) => db.prepare(sql).all(...values),
+    run: (sql, ...values) => db.prepare(sql).run(...values).changes
   };
 }

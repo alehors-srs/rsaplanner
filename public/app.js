@@ -37,9 +37,12 @@ const quickTitle = quickTaskForm.elements.title;
 const quickOptions = $('quick-task-options');
 const quickDate = $('quick-date');
 const quickSection = $('quick-section');
+const quickRepeat = $('quick-repeat');
+const repeatSelect = quickTaskForm.elements.repeat;
+repeatSelect.replaceChildren(...Array.from(taskForm.elements.repeat.options, option => option.cloneNode(true)));
 const quickStatus = $('quick-task-status');
 let quickStatusTimer;
-const disclosures = [sectionsMenu, plannerMenu, quickDate, quickSection];
+const disclosures = [sectionsMenu, plannerMenu, quickDate, quickSection, quickRepeat];
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -171,9 +174,10 @@ async function completeTask(task) {
   $('status').textContent = '';
   try {
     await showTaskCompletion(task.id, async () => {
-      await api('tasks/' + task.id, 'PUT', { ...task, done: true });
+      await api('tasks/' + task.id, 'PUT', { ...task, done: true, completedOn: dayKey() });
       recordTaskCompletion(task);
     });
+    if (task.repeat) await refresh();
   } catch (error) {
     await refresh();
     $('status').textContent = 'Не удалось завершить задачу. ' + error.message;
@@ -457,10 +461,10 @@ function openTask(task, defaults = {}) {
   taskForm.reset();
   options(taskForm.elements.sectionId, 'Без раздела');
   const values = task || defaults;
-  for (const key of ['title', 'kind', 'sectionId', 'planned', 'time', 'endTime']) {
+  for (const key of ['title', 'kind', 'repeat', 'sectionId', 'planned', 'time', 'endTime']) {
     if (values[key]) taskForm.elements[key].value = values[key];
   }
-  taskForm.elements.done.checked = task?.done || false;
+  updateRepeatAvailability();
   $('steps').replaceChildren();
   task?.steps.forEach(addStep);
   $('task-heading').textContent = task ? 'Редактировать запись' : 'Новая запись';
@@ -468,6 +472,13 @@ function openTask(task, defaults = {}) {
   taskForm.querySelector('.error').textContent = '';
   taskDialog.showModal();
 }
+
+function updateRepeatAvailability() {
+  const repeat = taskForm.elements.repeat;
+  repeat.disabled = taskForm.elements.kind.value !== 'task';
+  if (repeat.disabled) repeat.value = '';
+}
+taskForm.elements.kind.onchange = updateRepeatAvailability;
 
 function openSection(section) {
   currentSection = section;
@@ -490,6 +501,7 @@ function closeDisclosure(details, restoreFocus = false) {
 function closeQuickOptions() {
   closeDisclosure(quickDate);
   closeDisclosure(quickSection);
+  closeDisclosure(quickRepeat);
   quickOptions.hidden = true;
 }
 
@@ -539,6 +551,15 @@ function openQuickOptions() {
   quickOptions.hidden = false;
 }
 
+function updateQuickRepeat() {
+  indicateQuickChoice(quickRepeat, 'Повтор новой задачи', repeatSelect.value && repeatSelect.selectedOptions[0].text);
+}
+repeatSelect.onchange = () => {
+  updateQuickRepeat();
+  closeDisclosure(quickRepeat);
+  quickTitle.focus();
+};
+
 quickTitle.addEventListener('focus', openQuickOptions);
 quickTitle.addEventListener('click', openQuickOptions);
 const quickPlanned = quickTaskForm.elements.planned;
@@ -585,7 +606,7 @@ quickTaskForm.onsubmit = async event => {
   }
 
   const data = {
-    title: name, kind: 'task', planned: planned.value, sectionId: sectionId.value || null,
+    title: name, kind: 'task', repeat: repeatSelect.value, planned: planned.value, sectionId: sectionId.value || null,
     time: '', endTime: '', done: false, steps: []
   };
   quickTaskForm.setAttribute('aria-busy', 'true');
@@ -593,6 +614,7 @@ quickTaskForm.onsubmit = async event => {
   quickOptions.inert = true;
   closeDisclosure(quickDate);
   closeDisclosure(quickSection);
+  closeDisclosure(quickRepeat);
   quickStatus.textContent = '';
   try {
     await api('tasks', 'POST', data);
@@ -602,6 +624,7 @@ quickTaskForm.onsubmit = async event => {
     sectionId.removeAttribute('data-chosen');
     updateQuickDate();
     updateQuickSection();
+    updateQuickRepeat();
     await refresh();
     quickStatus.textContent = 'Задача создана.';
     quickStatusTimer = setTimeout(() => { quickStatus.textContent = ''; }, 3000);
@@ -614,7 +637,7 @@ quickTaskForm.onsubmit = async event => {
   }
 };
 
-async function submit(form, action, completedTask) {
+async function submit(form, action) {
   if (form.dataset.busy) return;
   form.dataset.busy = 'true';
   const controls = [...form.querySelectorAll('button')].filter(control => !control.disabled);
@@ -625,12 +648,7 @@ async function submit(form, action, completedTask) {
   try {
     await action();
     dialog.close();
-    if (completedTask) {
-      recordTaskCompletion(completedTask);
-      await Promise.all([showTaskCompletion(completedTask.id), refresh()]);
-    } else {
-      await refresh();
-    }
+    await refresh();
   } catch (failure) {
     error.textContent = failure.message;
     await refresh();
@@ -644,7 +662,8 @@ taskForm.onsubmit = event => {
   event.preventDefault();
   const data = Object.fromEntries(new FormData(taskForm));
   data.sectionId ||= null;
-  data.done = taskForm.elements.done.checked;
+  data.done = currentTask?.done ?? false;
+  data.repeat ||= '';
   data.steps = [...$('steps').children].map(row => {
     const [done, title] = row.querySelectorAll('input');
     return { done: done.checked, title: title.value, planned: row.dataset.planned };
@@ -655,8 +674,7 @@ taskForm.onsubmit = event => {
     data.notes = task.notes;
     data.deadline = task.deadline;
   }
-  const completedTask = task?.kind === 'task' && !task.done && data.kind === 'task' && data.done ? task : undefined;
-  submit(taskForm, () => task ? api('tasks/' + task.id, 'PUT', data) : api('tasks', 'POST', data), completedTask);
+  submit(taskForm, () => task ? api('tasks/' + task.id, 'PUT', data) : api('tasks', 'POST', data));
 };
 $('delete-task').onclick = () => {
   if (confirm('Удалить запись вместе с подзадачами?')) {
