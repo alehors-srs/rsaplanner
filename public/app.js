@@ -24,6 +24,7 @@ let requestVersion = 0;
 let ready = false;
 let calendarDrag;
 let calendarSaving = false;
+const taskCompletionDelay = 700;
 const completingTasks = new Set();
 const taskDialog = $('task-dialog');
 const taskForm = $('task-form');
@@ -108,10 +109,12 @@ function options(select, first) {
 function entry(task, { taskList = false } = {}) {
   const section = sectionOf(task.sectionId);
   const isListTask = taskList && task.kind === 'task';
+  const completing = completingTasks.has(task.id);
   const progress = isListTask && task.steps.length
     ? task.steps.filter(step => step.done).length + ' из ' + task.steps.length
     : '';
-  const item = button('', () => openTask(task), 'entry' + (task.done ? ' done' : ''));
+  const item = button('', () => openTask(task), 'entry' + (task.done || completing ? ' done' : ''));
+  item.disabled = completing;
   const dateInfo = [
     task.planned && shortDate.format(localDate(task.planned)),
     task.time && (task.endTime ? task.time + '–' + task.endTime : task.time),
@@ -123,43 +126,55 @@ function entry(task, { taskList = false } = {}) {
   const text = element('span');
   text.append(element('strong', task.title, 'entry-title'), element('small', dateInfo));
   item.append(element('i', '', 'dot ' + (section?.color || '')), text);
-  if (!isListTask || task.done) return item;
+  if (!isListTask || (task.done && !completing)) return item;
   const row = element('div', '', 'entry-row');
   const label = element('label', '', 'entry-complete');
   const checkbox = element('input');
   checkbox.type = 'checkbox';
-  checkbox.disabled = completingTasks.has(task.id);
-  checkbox.checked = checkbox.disabled;
+  checkbox.disabled = completing;
+  checkbox.checked = completing;
   checkbox.setAttribute('aria-label', 'Завершить задачу: ' + task.title);
-  checkbox.onchange = () => completeTask(task, checkbox);
+  checkbox.onchange = () => completeTask(task);
   label.append(checkbox);
   row.append(label, item);
   return row;
 }
 
-async function completeTask(task, checkbox) {
+function renderTaskView() {
+  if (view !== 'calendar') renderList();
+  else if (!calendarDrag && !calendarSaving) renderCalendar();
+}
+
+async function showTaskCompletion(taskId, save) {
+  completingTasks.add(taskId);
+  renderTaskView();
+  const delay = new Promise(resolve => setTimeout(resolve, taskCompletionDelay));
+  try {
+    await Promise.all([delay, save?.()]);
+  } finally {
+    completingTasks.delete(taskId);
+    renderTaskView();
+  }
+}
+
+function recordTaskCompletion(task) {
+  requestVersion++;
+  snapshot.tasks = snapshot.tasks.map(item => item.id === task.id && item.revision === task.revision
+    ? { ...item, done: true, revision: item.revision + 1 }
+    : item);
+}
+
+async function completeTask(task) {
   if (completingTasks.has(task.id)) return;
-  const hadFocus = document.activeElement === checkbox;
-  completingTasks.add(task.id);
-  checkbox.disabled = true;
   $('status').textContent = '';
   try {
-    await api('tasks/' + task.id, 'PUT', { ...task, done: true });
-    requestVersion++;
-    snapshot.tasks = snapshot.tasks.map(item => item.id === task.id && item.revision === task.revision
-      ? { ...item, done: true, revision: item.revision + 1 }
-      : item);
+    await showTaskCompletion(task.id, async () => {
+      await api('tasks/' + task.id, 'PUT', { ...task, done: true });
+      recordTaskCompletion(task);
+    });
   } catch (error) {
     await refresh();
     $('status').textContent = 'Не удалось завершить задачу. ' + error.message;
-  } finally {
-    completingTasks.delete(task.id);
-    if (view !== 'calendar') {
-      renderList();
-      if (hadFocus && document.activeElement === document.body) quickTaskForm.elements.title.focus();
-    } else if (!calendarDrag && !calendarSaving) {
-      renderCalendar();
-    }
   }
 }
 
@@ -169,7 +184,8 @@ function chronological(a, b) {
 }
 
 function matchesStatus(task, status) {
-  return !status || task.done === (status === 'done');
+  const done = task.done && !completingTasks.has(task.id);
+  return !status || done === (status === 'done');
 }
 
 function renderList() {
@@ -292,13 +308,15 @@ function renderCalendar() {
       for (const task of records.slice(0, 2)) {
         const label = (task.time ? task.time + ' ' : '') + task.title;
         const section = sectionOf(task.sectionId);
+        const completing = completingTasks.has(task.id);
         const chip = button(
           label,
           () => openTask(task),
-          'chip ' + (section?.color || '') + (task.done ? ' done' : '')
+          'chip ' + (section?.color || '') + (task.done || completing ? ' done' : '')
         );
         chip.title = label;
-        makeCalendarDraggable(chip, task);
+        chip.disabled = completing;
+        if (!completing) makeCalendarDraggable(chip, task);
         cell.append(chip);
       }
       if (records.length > 2) cell.append(element('small', 'Ещё ' + (records.length - 2), 'more'));
@@ -310,7 +328,7 @@ function renderCalendar() {
   $('agenda-list').replaceChildren(...(dayRecords.length
     ? dayRecords.map(task => {
       const item = entry(task);
-      makeCalendarDraggable(item, task);
+      if (!item.disabled) makeCalendarDraggable(item, task);
       return item;
     })
     : [element('p', 'На этот день ничего не запланировано.', 'empty')]));
@@ -526,7 +544,7 @@ quickTaskForm.onsubmit = async event => {
   }
 };
 
-async function submit(form, action) {
+async function submit(form, action, completedTask) {
   if (form.dataset.busy) return;
   form.dataset.busy = 'true';
   const controls = [...form.querySelectorAll('button')].filter(control => !control.disabled);
@@ -537,7 +555,12 @@ async function submit(form, action) {
   try {
     await action();
     dialog.close();
-    await refresh();
+    if (completedTask) {
+      recordTaskCompletion(completedTask);
+      await Promise.all([showTaskCompletion(completedTask.id), refresh()]);
+    } else {
+      await refresh();
+    }
   } catch (failure) {
     error.textContent = failure.message;
     await refresh();
@@ -556,12 +579,14 @@ taskForm.onsubmit = event => {
     const [done, title] = row.querySelectorAll('input');
     return { done: done.checked, title: title.value, planned: row.dataset.planned };
   });
-  if (currentTask) {
-    data.revision = currentTask.revision;
-    data.notes = currentTask.notes;
-    data.deadline = currentTask.deadline;
+  const task = currentTask;
+  if (task) {
+    data.revision = task.revision;
+    data.notes = task.notes;
+    data.deadline = task.deadline;
   }
-  submit(taskForm, () => currentTask ? api('tasks/' + currentTask.id, 'PUT', data) : api('tasks', 'POST', data));
+  const completedTask = task?.kind === 'task' && !task.done && data.kind === 'task' && data.done ? task : undefined;
+  submit(taskForm, () => task ? api('tasks/' + task.id, 'PUT', data) : api('tasks', 'POST', data), completedTask);
 };
 $('delete-task').onclick = () => {
   if (confirm('Удалить запись вместе с подзадачами?')) {
