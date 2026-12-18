@@ -447,6 +447,11 @@ function addStep(step = {}) {
   title.placeholder = 'Подзадача';
   title.value = step.title || '';
   title.setAttribute('aria-label', 'Название подзадачи');
+  title.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || event.isComposing) return;
+    event.preventDefault();
+    if (!event.repeat && taskForm.reportValidity()) saveTask(false);
+  });
   // Keep historical subtask dates in saved data and exports.
   row.dataset.planned = step.planned || '';
   const remove = button('×', () => row.remove());
@@ -637,7 +642,7 @@ quickTaskForm.onsubmit = async event => {
   }
 };
 
-async function submit(form, action) {
+async function submit(form, action, closeOnSuccess = true) {
   if (form.dataset.busy) return;
   form.dataset.busy = 'true';
   const controls = [...form.querySelectorAll('button')].filter(control => !control.disabled);
@@ -647,7 +652,7 @@ async function submit(form, action) {
   error.textContent = '';
   try {
     await action();
-    dialog.close();
+    if (closeOnSuccess) dialog.close();
     await refresh();
   } catch (failure) {
     error.textContent = failure.message;
@@ -658,8 +663,7 @@ async function submit(form, action) {
   }
 }
 
-taskForm.onsubmit = event => {
-  event.preventDefault();
+function saveTask(closeOnSuccess) {
   const data = Object.fromEntries(new FormData(taskForm));
   data.sectionId ||= null;
   data.done = currentTask?.done ?? false;
@@ -674,7 +678,19 @@ taskForm.onsubmit = event => {
     data.notes = task.notes;
     data.deadline = task.deadline;
   }
-  submit(taskForm, () => task ? api('tasks/' + task.id, 'PUT', data) : api('tasks', 'POST', data));
+  submit(taskForm, async () => {
+    const saved = task ? await api('tasks/' + task.id, 'PUT', data) : await api('tasks', 'POST', data);
+    if (!closeOnSuccess) {
+      currentTask = { notes: '', deadline: '', ...data, id: saved.id, revision: saved.revision };
+      $('task-heading').textContent = 'Редактировать запись';
+      $('delete-task').hidden = false;
+    }
+  }, closeOnSuccess);
+}
+
+taskForm.onsubmit = event => {
+  event.preventDefault();
+  saveTask(true);
 };
 $('delete-task').onclick = () => {
   if (confirm('Удалить запись вместе с подзадачами?')) {
