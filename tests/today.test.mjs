@@ -35,6 +35,17 @@ test('title search narrows rows and markers without changing rounded progress', 
   assert.equal(data.percent, 67);
 });
 
+test('only open tasks and events mark their section, without hiding completed rows', () => {
+  const closed = day([task, event]);
+  assert.equal(closed.markers.size, 0);
+  assert.deepEqual(closed.tasks, [task]);
+  assert.deepEqual(closed.events, [event]);
+  assert.equal(closed.percent, 100);
+  const reopened = day([{ ...task, done: false }, { ...event, done: false, sectionId: 'home' }]);
+  assert.deepEqual([...reopened.markers.get(today)], ['work', 'home']);
+  assert.equal(reopened.percent, 0);
+});
+
 test('past day does not double-list its own overdue records', () => {
   const past = { ...task, id: 'past', planned: '2026-12-17', done: false };
   const items = [past, { ...task, planned: past.planned }, event];
@@ -53,5 +64,5 @@ test('today shows ongoing and upcoming events, other dates show the selected sch
 
 test('local greeting covers all four parts of the day', () => {
   assert.deepEqual([0, 5, 12, 18, 23].map(greeting),
-    ['Доброй ночи!', 'Доброе утро!', 'Добрый день!', 'Добрый вечер!', 'Доброй ночи!']);
+    ['Доброй ночи, RSA!', 'Доброе утро, RSA!', 'Добрый день, RSA!', 'Добрый вечер, RSA!', 'Доброй ночи, RSA!']);
 });

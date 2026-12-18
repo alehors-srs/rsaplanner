@@ -1,7 +1,7 @@
 export function greeting(hour) {
-  if (hour < 5 || hour >= 23) return 'Доброй ночи!';
-  if (hour < 12) return 'Доброе утро!';
-  return hour < 18 ? 'Добрый день!' : 'Добрый вечер!';
+  if (hour < 5 || hour >= 23) return 'Доброй ночи, RSA!';
+  if (hour < 12) return 'Доброе утро, RSA!';
+  return hour < 18 ? 'Добрый день, RSA!' : 'Добрый вечер, RSA!';
 }
 
 export function matchesTitle(item, query) {
@@ -21,8 +21,10 @@ export function dashboard(records, selected, today, time, query = '') {
       if (item.done) done++;
     }
     if (!matchesTitle(item, query)) continue;
-    if (!markers.has(item.planned)) markers.set(item.planned, new Set());
-    markers.get(item.planned).add(item.sectionId);
+    if (!item.done) {
+      if (!markers.has(item.planned)) markers.set(item.planned, new Set());
+      markers.get(item.planned).add(item.sectionId);
+    }
     if (item.kind === 'task') {
       if (onDay) tasks.push(item);
       else if (!item.done && item.planned < today) overdue.push(item);
