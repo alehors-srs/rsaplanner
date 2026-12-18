@@ -16,17 +16,22 @@
     <nav class="main-nav" aria-label="Основное">
       <button data-view="all" aria-current="page">Задачи</button>
       <button data-view="calendar">Календарь</button>
-      <details id="planner-menu">
-        <summary class="icon-control" aria-label="Дополнительные действия" title="Дополнительные действия">…</summary>
+      <details id="sections-menu" name="planner-navigation">
+        <summary class="sections-control">Разделы</summary>
         <div class="menu-panel">
           <div class="side-heading"><span>Разделы</span><button id="new-section" type="button" aria-label="Создать раздел">＋</button></div>
           <div id="sections" class="section-links" role="group" aria-label="Разделы"></div>
           <button id="edit-section" type="button" hidden>Настроить раздел</button>
+          <label id="section-filter-label">Раздел<select id="filter-section"></select></label>
+        </div>
+      </details>
+      <details id="planner-menu" name="planner-navigation">
+        <summary class="icon-control" aria-label="Дополнительные действия" title="Дополнительные действия">…</summary>
+        <div class="menu-panel">
           <div class="menu-filters">
             <label>Статус<select id="filter-status">
               <option value="">Любой статус</option><option value="open" selected>Открытые</option><option value="done">Завершённые</option>
             </select></label>
-            <label id="section-filter-label">Раздел<select id="filter-section"></select></label>
             <label id="date-filter-label">Дата<select id="filter-date">
               <option value="">Любая дата</option><option value="scheduled">Запланированные</option><option value="unscheduled">Без даты</option>
             </select></label>
@@ -40,7 +45,10 @@
   <main>
     <header class="page-head">
       <div><p id="today-label" class="eyebrow"></p><h1 id="heading">Задачи</h1></div>
-      <button id="new-task" class="primary" disabled>＋ Новая запись</button>
+      <div class="page-actions">
+        <input id="search" type="search" hidden placeholder="Поиск по названию" aria-label="Поиск по названию">
+        <button id="new-task" class="primary" disabled>＋ Новая запись</button>
+      </div>
     </header>
     <p id="status" role="status">Загрузка…</p>
     <section id="calendar" hidden>
@@ -58,9 +66,6 @@
       </div>
     </section>
     <section id="list" hidden>
-      <div class="toolbar filters">
-        <input id="search" type="search" placeholder="Поиск по названию" aria-label="Поиск по названию">
-      </div>
       <form id="quick-task" class="quick-task" hidden>
         <input name="title" aria-label="Добавить задачу" placeholder="Добавить задачу" required maxlength="160" enterkeyhint="done">
         <div id="quick-task-options" class="quick-task-options" hidden>

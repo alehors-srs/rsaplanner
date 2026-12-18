@@ -30,6 +30,7 @@ const taskDialog = $('task-dialog');
 const taskForm = $('task-form');
 const sectionDialog = $('section-dialog');
 const sectionForm = $('section-form');
+const sectionsMenu = $('sections-menu');
 const plannerMenu = $('planner-menu');
 const quickTaskForm = $('quick-task');
 const quickTitle = quickTaskForm.elements.title;
@@ -38,7 +39,7 @@ const quickDate = $('quick-date');
 const quickSection = $('quick-section');
 const quickStatus = $('quick-task-status');
 let quickStatusTimer;
-const disclosures = [plannerMenu, quickDate, quickSection];
+const disclosures = [sectionsMenu, plannerMenu, quickDate, quickSection];
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -382,6 +383,7 @@ function render() {
   $('heading').textContent = section?.name || (view === 'calendar' ? 'Календарь' : 'Задачи');
   $('calendar').hidden = view !== 'calendar';
   $('list').hidden = view === 'calendar';
+  $('search').hidden = view === 'calendar';
   $('edit-section').hidden = !section;
   $('date-filter-label').hidden = view === 'calendar';
   $('section-filter-label').hidden = view !== 'all';
@@ -406,6 +408,7 @@ function render() {
 }
 
 function show(next) {
+  closeDisclosure(sectionsMenu, sectionsMenu.contains(document.activeElement));
   closeDisclosure(plannerMenu, plannerMenu.contains(document.activeElement));
   view = next;
   $('search').value = '';
@@ -690,11 +693,11 @@ $('new-task').onclick = () => openTask(null, {
 });
 $('add-day').onclick = () => openTask(null, { planned: selected });
 $('new-section').onclick = () => {
-  closeDisclosure(plannerMenu, true);
+  closeDisclosure(sectionsMenu, true);
   openSection();
 };
 $('edit-section').onclick = () => {
-  closeDisclosure(plannerMenu, true);
+  closeDisclosure(sectionsMenu, true);
   openSection(sectionOf(view));
 };
 $('add-step').onclick = () => addStep()?.focus();
