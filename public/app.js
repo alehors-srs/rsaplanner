@@ -180,13 +180,23 @@ async function completeTask(task) {
 }
 
 function chronological(a, b) {
-  return (a.planned || '9999').localeCompare(b.planned || '9999') ||
+  return (a.planned || '9999-99-99').localeCompare(b.planned || '9999-99-99') ||
     a.time.localeCompare(b.time) || a.title.localeCompare(b.title, 'ru');
 }
 
 function matchesStatus(task, status) {
   const done = task.done && !completingTasks.has(task.id);
   return !status || done === (status === 'done');
+}
+
+const collapsedGroups = new Set();
+
+function dateGroup(planned, today, tomorrow) {
+  if (!planned) return 'Без даты';
+  if (planned < today) return 'Раньше';
+  if (planned === today) return 'Сегодня';
+  if (planned === tomorrow) return 'Завтра';
+  return 'Будущие';
 }
 
 function renderList() {
@@ -200,9 +210,37 @@ function renderList() {
     (!dateFilter || Boolean(task.planned) === (dateFilter === 'scheduled')) &&
     (!search || task.title.toLocaleLowerCase('ru').includes(search))
   ).sort(chronological);
-  $('list-items').replaceChildren(...(tasks.length
-    ? tasks.map(task => entry(task, { taskList: true }))
-    : [element('p', 'Здесь пока нет записей.', 'empty')]));
+  const list = $('list-items');
+  const now = new Date();
+  const today = dayKey(now);
+  const tomorrow = dayKey(shift(now, 1));
+  const groups = new Map();
+  // Chronological sorting already puts the groups in order, with undated entries last.
+  for (const task of tasks) {
+    const name = dateGroup(task.planned, today, tomorrow);
+    if (!groups.has(name)) groups.set(name, []);
+    groups.get(name).push(task);
+  }
+  const sections = [];
+  for (const [name, records] of groups) {
+    const group = element('details', '', 'task-group');
+    group.open = !collapsedGroups.has(name);
+    group.ontoggle = () => {
+      if (!group.isConnected) return;
+      if (group.open) collapsedGroups.delete(name);
+      else collapsedGroups.add(name);
+    };
+    const heading = element('summary', name);
+    heading.append(element('span', String(records.length), 'group-count'));
+    group.append(heading);
+    for (const task of records) {
+      const row = entry(task, { taskList: true });
+      if (name === 'Раньше' && task.kind === 'task' && !task.done) row.classList.add('overdue');
+      group.append(row);
+    }
+    sections.push(group);
+  }
+  list.replaceChildren(...(sections.length ? sections : [element('p', 'Здесь пока нет записей.', 'empty')]));
 }
 
 
