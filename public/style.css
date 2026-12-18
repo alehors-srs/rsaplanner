@@ -98,7 +98,7 @@ small { color: var(--muted); display: block; }
 .side-heading { color: var(--muted); }
 .side-heading button { min-height: 30px; padding: 0 8px; }
 main { width: min(100%, 1320px); margin: 0 auto; padding: 28px clamp(14px, 3vw, 44px); }
-.page-actions { display: grid; justify-items: end; gap: 6px; }
+.page-head { flex-wrap: wrap; }
 h1, h2, h3, p { margin: 0; }
 h1 { overflow-wrap: anywhere; }
 h2 { font-size: calc(18px + var(--font-increase)); }
@@ -232,8 +232,6 @@ form { gap: 12px; }
   body { display: block; }
   input, select, textarea { max-inline-size: 100%; }
   input:where(:not([type=checkbox])), select, textarea { font-size: max(calc(16px + var(--font-increase)), 1rem); }
-  .page-head { flex-wrap: wrap; }
-  .page-actions:has(#search:not([hidden])) { width: 100%; }
   .sidebar { padding: 12px 14px; border-right: 0; border-bottom: 1px solid var(--line); }
   .brand { margin-bottom: 9px; }
   .main-nav { flex-direction: row; flex-wrap: wrap; align-items: center; }
