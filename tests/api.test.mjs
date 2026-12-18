@@ -99,6 +99,20 @@ for (const useWorker of [false, true]) {
     assert.equal((await call('/api/tasks/' + id, 'PUT', { ...form, revision })).status, 400);
   });
 
+  test(runtime + ' repeats events with their original time range', async t => {
+    const { call } = await fixture(t, useWorker).browser();
+    const form = { ...task, kind: 'event', sectionId: null, repeat: 'weekly', deadline: '', steps: [] };
+    assert.equal((await call('/api/tasks', 'POST', { ...form, repeat: 'hourly' })).status, 400);
+    assert.equal((await call('/api/tasks', 'POST', form)).status, 201);
+    const records = async () => (await (await call('/api/state')).json()).tasks;
+    const [first] = await records();
+    assert.equal((await call('/api/tasks/' + first.id, 'PUT', { ...first, done: true })).status, 200);
+    const next = (await records()).filter(item => !item.done);
+    assert.equal(next.length, 1);
+    const { id, revision, ...saved } = next[0];
+    assert.deepEqual(saved, { ...form, planned: '2026-11-21', repeatAnchor: 14 });
+  });
+
   test(runtime + ' advances a series once per completed task', async t => {
     const { call } = await fixture(t, useWorker).browser();
     const tasks = async () => (await (await call('/api/state')).json()).tasks;

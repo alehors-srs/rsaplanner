@@ -133,8 +133,8 @@ function parseTask(body) {
   if (body.kind === 'event' && !planned) fail(400, 'Укажите дату события.');
   const sectionId = body.sectionId === null ? null : field(body.sectionId, 36, true);
   const repeat = body.repeat === undefined ? '' : body.repeat;
-  if (!['', 'daily', 'weekdays', 'weekly', 'monthly', 'yearly'].includes(repeat) || (repeat && body.kind !== 'task')) {
-    fail(400, 'Некорректный повтор задачи.');
+  if (!['', 'daily', 'weekdays', 'weekly', 'monthly', 'yearly'].includes(repeat)) {
+    fail(400, 'Некорректный повтор записи.');
   }
   const task = {
     title: field(body.title, 160, true), notes: field(body.notes, 4000),

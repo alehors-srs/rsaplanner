@@ -235,6 +235,19 @@ form, label { display: grid; gap: 5px; }
 form { gap: 12px; }
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .fields label { min-width: 0; }
+.fields.triple { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.fields select { cursor: pointer; }
+#entry-menu {
+  position: fixed; inset: auto; margin: 0; padding: 5px;
+  border: 1px solid var(--line); border-radius: 12px;
+  color: inherit; box-shadow: 0 6px 24px #151b3726;
+}
+#entry-menu button { display: block; width: 100%; text-align: left; min-height: 44px; border: 0; }
+#entry-menu button:hover, #entry-menu button:focus-visible { background: var(--active); }
+@media (max-width: 520px) {
+  .fields.triple { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fields.triple label:last-child { grid-column: 1 / -1; }
+}
 .check { display: flex; align-items: center; }
 .check input, .step input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
 .step { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 5px; margin-bottom: 5px; }
@@ -300,7 +313,7 @@ h2, h3 { font-weight: 600; }
 .card h2 { font-size: clamp(18px, 1.5vw, 23px); line-height: 1.2; margin-right: auto; }
 .card header span { color: var(--muted); white-space: nowrap; }
 .card header .link { font-size: 16px; font-weight: 400; white-space: nowrap; }
-.link, #day-add { color: var(--accent); }
+.link, #day-add, #event-add { color: var(--accent); }
 .mini header { border: none; gap: 2px; }
 .mini .link { display: none; }
 #mini-title { font: inherit; }
@@ -435,7 +448,7 @@ h2, h3 { font-weight: 600; }
   main { padding-inline: 6px; }
   .daily header .symbol { display: none; }
   .mini header { padding-inline: 6px; }
-  .fields { grid-template-columns: minmax(0,1fr); }
+  .fields, #date-fields.triple { grid-template-columns: minmax(0,1fr); }
 }
 @media (min-width: 430px) and (max-width: 767px) {
   .events { grid-column: span 7; }

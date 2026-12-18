@@ -56,7 +56,7 @@
   <main>
     <header class="page-head">
       <label class="lookup"><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg><input id="search" type="search" placeholder="Поиск по названию" aria-label="Поиск по названию"></label>
-      <button id="new-task" class="primary" disabled aria-label="Новая запись">＋<span> Новая запись</span></button>
+      <button id="new-task" popovertarget="entry-menu" class="primary" disabled aria-label="Новая запись">＋<span> Новая запись</span></button>
       <button id="actions" aria-label="Открыть меню действий"><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24"><path stroke-width="3" d="M5 12h.2M12 12h.2M19 12h.2"/></svg></button>
     </header>
     <div id="welcome">
@@ -88,7 +88,7 @@
         <div id="daily"></div>
       </article>
       <article class="card events">
-        <header><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6Q3 4 5 4H19Q21 4 21 6V19Q21 21 19 21H5Q3 21 3 19ZM3 10H21M8 2V6M16 2V6M12 13V18M9.5 15.5H14.5"/></svg><h2 id="event-title"></h2><button class="link" data-view="calendar">Все →</button></header>
+        <header><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6Q3 4 5 4H19Q21 4 21 6V19Q21 21 19 21H5Q3 21 3 19ZM3 10H21M8 2V6M16 2V6M12 13V18M9.5 15.5H14.5"/></svg><h2 id="event-title"></h2><button id="event-add" aria-label="Добавить встречу или событие">＋</button></header>
         <div id="timeline"></div>
       </article>
       <article class="card progress">
@@ -107,7 +107,7 @@
       </div>
       <div id="grid"></div>
       <div class="agenda">
-        <div class="toolbar"><h2 id="agenda-title"></h2><button id="add-day">＋ На этот день</button></div>
+        <div class="toolbar"><h2 id="agenda-title"></h2><button id="add-day" popovertarget="entry-menu">＋ На этот день</button></div>
         <div id="agenda-list"></div>
       </div>
     </section>
@@ -145,29 +145,32 @@
       <div id="list-items"></div>
     </section>
   </main>
+  <div id="entry-menu" popover>
+    <button type="button" value="task">Задача</button>
+    <button type="button" value="event">Встреча или событие</button>
+  </div>
+
   <dialog id="task-dialog">
     <form id="task-form">
       <div class="dialog-head"><h2 id="task-heading">Новая запись</h2><button type="button" data-close autofocus aria-label="Закрыть">×</button></div>
       <label>Название<input name="title" required maxlength="160"></label>
-      <div>
+      <input type="hidden" name="kind">
+      <div id="subtasks-group">
         <div class="toolbar"><h3>Подзадачи</h3><button id="add-step" type="button">＋ Добавить</button></div>
         <div id="steps"></div>
       </div>
-      <div class="fields">
+      <div class="fields" id="date-fields">
         <label>Дата<input type="date" name="planned"></label>
         <label>Раздел<select name="sectionId"></select></label>
       </div>
-      <div class="fields">
-        <label>Тип<select name="kind"><option value="task">Задача</option><option value="event">Встреча или событие</option></select></label>
+      <div class="fields triple" id="event-time">
+        <label>Начало<select name="time"></select></label>
+        <label>Окончание<select name="endTime"></select></label>
         <label>Повтор<select name="repeat">
           <option value="">Без повтора</option><option value="daily">Ежедневно</option>
           <option value="weekdays">Рабочие дни</option><option value="weekly">Еженедельно</option>
           <option value="monthly">Ежемесячно</option><option value="yearly">Ежегодно</option>
         </select></label>
-      </div>
-      <div class="fields">
-        <label>Начало<input type="time" name="time"></label>
-        <label>Окончание<input type="time" name="endTime"></label>
       </div>
       <p class="error" role="alert"></p>
       <div class="dialog-foot">
