@@ -461,7 +461,7 @@ function indicateQuickChoice(details, label, value) {
 function renderQuickSectionChoices() {
   const section = quickTaskForm.elements.sectionId;
   const choices = [{ id: '', name: 'Без раздела' }, ...snapshot.sections];
-  $('quick-section-list').replaceChildren(...choices.map(({ id, name }) => {
+  $('quick-section-list').replaceChildren(...choices.map(({ id, name, color }) => {
     const choice = button(name, () => {
       section.value = id;
       section.setAttribute('data-chosen', '');
@@ -469,6 +469,7 @@ function renderQuickSectionChoices() {
       closeDisclosure(quickSection);
       quickTitle.focus();
     });
+    if (color) choice.prepend(element('i', '', 'dot ' + color));
     choice.dataset.sectionId = id;
     return choice;
   }));
