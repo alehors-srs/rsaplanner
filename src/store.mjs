@@ -68,7 +68,9 @@ export function createStore(db) {
     },
     async saveTask(id, revision, sectionId, task, completedOn) {
       if (!id) {
-        return db.run('INSERT INTO tasks VALUES (?, ?, 1, ?)', crypto.randomUUID(), sectionId, JSON.stringify(task));
+        const newId = crypto.randomUUID();
+        await db.run('INSERT INTO tasks VALUES (?, ?, 1, ?)', newId, sectionId, JSON.stringify(task));
+        return { id: newId, revision: 1 };
       }
       const [row] = await db.all('SELECT data FROM tasks WHERE id = ? AND revision = ?', id, revision);
       if (!row) return 0;
@@ -79,7 +81,8 @@ export function createStore(db) {
       if (previous.successorId) task.successorId = previous.successorId;
       const update = 'UPDATE tasks SET section_id = ?, data = ?, revision = revision + 1 WHERE id = ? AND revision = ?';
       if (!task.repeat || !task.done || previous.done || task.successorId) {
-        return db.run(update, sectionId, JSON.stringify(task), id, revision);
+        const changes = await db.run(update, sectionId, JSON.stringify(task), id, revision);
+        return changes ? { id, revision: revision + 1 } : null;
       }
       const base = task.planned || completedOn || new Date().toISOString().slice(0, 10);
       const successor = nextOccurrence(task, base, task.repeatAnchor || Number(base.slice(-2)));
@@ -91,7 +94,7 @@ export function createStore(db) {
         [insert, task.successorId, sectionId, JSON.stringify(successor), id, revision],
         [update, sectionId, JSON.stringify(task), id, revision]
       ]);
-      return changes[1];
+      return changes[1] ? { id, revision: revision + 1 } : null;
     },
     deleteTask(id, revision) {
       return db.run('DELETE FROM tasks WHERE id = ? AND revision = ?', id, revision);

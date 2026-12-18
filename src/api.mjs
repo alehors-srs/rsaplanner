@@ -256,9 +256,11 @@ export function createApp({ store, secret, assets }) {
         const taskBody = id ? body : { notes: '', deadline: '', ...body };
         const { sectionId, task } = parseTask(taskBody);
         const completedOn = date(body.completedOn ?? '');
-        if (!await store.saveTask(id, id ? revision(body.revision) : null, sectionId, task, completedOn)) {
+        const saved = await store.saveTask(id, id ? revision(body.revision) : null, sectionId, task, completedOn);
+        if (!saved) {
           fail(409, 'Запись уже изменилась. Закройте карточку и откройте её снова.');
         }
+        return json({ ok: true, ...saved }, id ? 200 : 201);
       }
       return json({ ok: true }, method === 'POST' ? 201 : 200);
     } catch (error) {
