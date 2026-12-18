@@ -48,7 +48,7 @@ textarea { resize: vertical; }
 small { color: var(--muted); display: block; }
 .main-nav, .section-links { display: flex; flex-direction: column; gap: 4px; }
 .main-nav { position: relative; font-size: var(--text-size); }
-.main-nav > button, .section-links button { font-weight: var(--regular); text-align: left; border-color: transparent; overflow-wrap: anywhere; }
+.section-links button { font-weight: var(--regular); text-align: left; border-color: transparent; overflow-wrap: anywhere; }
 [data-view][aria-current], [data-mode][aria-pressed=true] { background: #eceaff; color: #362caa; }
 .icon-control {
   display: grid;
@@ -63,15 +63,20 @@ small { color: var(--muted); display: block; }
   font-size: calc(19px + var(--font-increase));
   line-height: 1;
 }
-.sections-control {
+.main-nav > button, .sections-control {
+  display: flex;
+  align-items: center;
   min-height: 39px;
   padding: 7px 12px;
   border: 1px solid var(--line);
   border-radius: 9px;
+  font-weight: var(--regular);
+  text-align: left;
   cursor: pointer;
   list-style: none;
 }
-.sections-control:hover, details[open] > .sections-control { border-color: var(--accent); }
+.main-nav > button:hover, .sections-control:hover, details[open] > .sections-control { border-color: var(--accent); }
+#planner-menu .mobile-label { display: none; }
 .sections-control::-webkit-details-marker, .icon-control::-webkit-details-marker { display: none; }
 .icon-control:hover, details[open] > .icon-control { border-color: var(--accent); }
 .menu-panel, .quick-picker {
@@ -235,7 +240,18 @@ form { gap: 12px; }
   input:where(:not([type=checkbox])), select, textarea { font-size: max(calc(16px + var(--font-increase)), 1rem); }
   .sidebar { padding: 12px 14px; border-right: 0; border-bottom: 1px solid var(--line); }
   .brand { margin-bottom: 9px; }
-  .main-nav { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .main-nav { flex-direction: row; flex-wrap: nowrap; align-items: stretch; }
+  .main-nav > button, .main-nav > details { flex: 1 1 auto; min-width: 0; }
+  .main-nav > button, .sections-control {
+    justify-content: center;
+    min-height: 44px;
+    padding-inline: clamp(4px, 1.5vw, 8px);
+    font-size: clamp(14px, 4.4vw, var(--text-size));
+    white-space: nowrap;
+  }
+  #planner-menu { flex: 0 0 44px; }
+  #planner-menu .desktop-label { display: none; }
+  #planner-menu .mobile-label { display: inline; font-size: calc(19px + var(--font-increase)); line-height: 1; }
   main { padding-top: 16px; }
   .day { --day-min-height: 51px; padding: 1px; text-align: center; }
   .day-number { min-width: 0; max-width: 100%; }
