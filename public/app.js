@@ -28,7 +28,7 @@ let ready = false;
 let calendarDrag;
 let calendarSaving = false;
 const taskCompletionDelay = 700;
-const completingTasks = new Set();
+const pendingDone = new Map();
 const taskDialog = $('task-dialog');
 const taskForm = $('task-form');
 const sectionDialog = $('section-dialog');
@@ -117,12 +117,13 @@ function options(select, first) {
 function entry(task, { taskList = false, compact = false } = {}) {
   const section = sectionOf(task.sectionId);
   const isListTask = taskList && task.kind === 'task';
-  const completing = completingTasks.has(task.id);
+  const saving = pendingDone.has(task.id);
+  const done = pendingDone.get(task.id) ?? task.done;
   const progress = isListTask && task.steps.length
     ? task.steps.filter(step => step.done).length + ' из ' + task.steps.length
     : '';
-  const item = button('', () => openTask(task), 'entry' + (task.done || completing ? ' done' : ''));
-  item.disabled = completing;
+  const item = button('', () => openTask(task), 'entry' + (done ? ' done' : ''));
+  item.disabled = saving;
   const title = element('strong', task.title, 'entry-title');
   if (compact) {
     const event = task.kind === 'event';
@@ -130,8 +131,8 @@ function entry(task, { taskList = false, compact = false } = {}) {
     if (event) item.append(element('i', '', 'dot ' + (section?.color || '')), element('span', time || 'Весь день', 'time'));
     item.append(title);
     if (progress) item.append(element('small', progress));
+    if (!event && task.time) item.append(element('span', task.time, 'time'));
     if (section) item.append(element('span', section.name, 'tag ' + section.color));
-    if (time && !event) item.append(element('span', time, 'time'));
   } else {
     const dateInfo = [
       task.planned && shortDate.format(localDate(task.planned)),
@@ -145,15 +146,16 @@ function entry(task, { taskList = false, compact = false } = {}) {
     text.append(title, element('small', dateInfo));
     item.append(element('i', '', 'dot ' + (section?.color || '')), text);
   }
-  if (!isListTask || (!compact && task.done && !completing)) return item;
+  if (!taskList) return item;
   const row = element('div', '', 'entry-row');
   const label = element('label', '', 'entry-complete');
   const checkbox = element('input');
   checkbox.type = 'checkbox';
-  checkbox.disabled = completing || task.done;
-  checkbox.checked = completing || task.done;
-  checkbox.setAttribute('aria-label', 'Завершить задачу: ' + task.title);
-  checkbox.onchange = () => completeTask(task);
+  checkbox.disabled = saving;
+  checkbox.checked = done;
+  const action = done ? 'Вернуть в работу' : task.kind === 'event' ? 'Завершить событие' : 'Завершить задачу';
+  checkbox.setAttribute('aria-label', action + ': ' + task.title);
+  checkbox.onchange = () => setTaskDone(task, checkbox.checked);
   label.append(checkbox);
   row.append(label, item);
   return row;
@@ -165,37 +167,27 @@ function renderTaskView() {
   else if (!calendarDrag && !calendarSaving) renderCalendar();
 }
 
-async function showTaskCompletion(taskId, save) {
-  completingTasks.add(taskId);
-  renderTaskView();
-  const delay = new Promise(resolve => setTimeout(resolve, taskCompletionDelay));
-  try {
-    await Promise.all([delay, save?.()]);
-  } finally {
-    completingTasks.delete(taskId);
-    renderTaskView();
-  }
-}
-
-function recordTaskCompletion(task) {
-  requestVersion++;
-  snapshot.tasks = snapshot.tasks.map(item => item.id === task.id && item.revision === task.revision
-    ? { ...item, done: true, revision: item.revision + 1 }
-    : item);
-}
-
-async function completeTask(task) {
-  if (completingTasks.has(task.id)) return;
+async function setTaskDone(task, done) {
+  if (pendingDone.has(task.id) || done === task.done) return;
   $('status').textContent = '';
+  pendingDone.set(task.id, done);
+  renderTaskView();
   try {
-    await showTaskCompletion(task.id, async () => {
-      await api('tasks/' + task.id, 'PUT', { ...task, done: true, completedOn: dayKey() });
-      recordTaskCompletion(task);
-    });
-    if (task.repeat) await refresh();
+    const [saved] = await Promise.all([
+      api('tasks/' + task.id, 'PUT', { ...task, done, ...(done && { completedOn: dayKey() }) }),
+      new Promise(resolve => setTimeout(resolve, taskCompletionDelay))
+    ]);
+    requestVersion++;
+    snapshot.tasks = snapshot.tasks.map(item => item.id === task.id && item.revision === task.revision
+      ? { ...item, done, revision: saved.revision }
+      : item);
+    if (task.repeat && done) await refresh();
   } catch (error) {
     await refresh();
-    $('status').textContent = 'Не удалось завершить задачу. ' + error.message;
+    $('status').textContent = 'Не удалось изменить статус записи. ' + error.message;
+  } finally {
+    pendingDone.delete(task.id);
+    renderTaskView();
   }
 }
 
@@ -205,7 +197,8 @@ function chronological(a, b) {
 }
 
 function matchesStatus(task, status) {
-  const done = task.done && !completingTasks.has(task.id);
+  // Keep the row in its original filter while the change is being saved.
+  const done = pendingDone.has(task.id) ? !pendingDone.get(task.id) : task.done;
   return !status || done === (status === 'done');
 }
 
@@ -368,15 +361,16 @@ function renderCalendar() {
       for (const task of records.slice(0, 2)) {
         const label = (task.time ? task.time + ' ' : '') + task.title;
         const section = sectionOf(task.sectionId);
-        const completing = completingTasks.has(task.id);
+        const saving = pendingDone.has(task.id);
+        const done = pendingDone.get(task.id) ?? task.done;
         const chip = button(
           label,
           () => openTask(task),
-          'chip ' + (section?.color || '') + (task.done || completing ? ' done' : '')
+          'chip ' + (section?.color || '') + (done ? ' done' : '')
         );
         chip.title = label;
-        chip.disabled = completing;
-        if (!completing) makeCalendarDraggable(chip, task);
+        chip.disabled = saving;
+        if (!saving) makeCalendarDraggable(chip, task);
         cell.append(chip);
       }
       if (records.length > 2) cell.append(element('small', 'Ещё ' + (records.length - 2), 'more'));

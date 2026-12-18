@@ -118,6 +118,13 @@ for (const useWorker of [false, true]) {
     assert.equal(second.steps[0].done, false);
     assert.equal(second.time, form.time);
     assert.equal((await finish(series.find(item => item.done))).status, 200);
+    const completed = (await tasks()).find(item => item.id === first.id);
+    assert.equal((await call('/api/tasks/' + first.id, 'PUT', { ...completed, done: false })).status, 200);
+    const reopened = (await tasks()).find(item => item.id === first.id);
+    assert.equal(reopened.done, false);
+    assert.deepEqual(reopened.steps, first.steps);
+    assert.equal((await finish(reopened)).status, 200);
+    assert.deepEqual((await tasks()).map(item => item.id).sort(), [first.id, second.id].sort());
     assert.equal((await finish(second)).status, 200);
     series = await tasks();
     assert.equal(series.length, 3);
@@ -177,6 +184,13 @@ for (const useWorker of [false, true]) {
     assert.equal((await call('/api/tasks', 'POST', { ...task, kind: 'event', planned: '', time: '', endTime: '', sectionId: null })).status, 400);
     assert.equal((await call('/api/tasks', 'POST', { ...task, kind: 'event', sectionId: null })).status, 201);
     const exported = await (await call('/api/export')).json();
+    let event = exported.tasks.find(item => item.kind === 'event');
+    for (const done of [true, false]) {
+      assert.equal((await call('/api/tasks/' + event.id, 'PUT', { ...event, done })).status, 200);
+      event = (await (await call('/api/state')).json()).tasks.find(item => item.kind === 'event');
+      assert.equal(event.done, done);
+      assert.deepEqual(event.steps, task.steps);
+    }
     const saved = exported.tasks.find(item => item.kind === 'task');
     assert.deepEqual(saved.steps, task.steps);
     const path = '/api/tasks/' + saved.id;
