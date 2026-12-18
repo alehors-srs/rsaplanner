@@ -555,29 +555,60 @@ function addStep(step = {}) {
   return title;
 }
 
+const startTime = taskForm.elements.time;
+const endTime = taskForm.elements.endTime;
+const quarterHours = Array.from({ length: 96 }, (_, index) =>
+  String(Math.floor(index / 4)).padStart(2, '0') + ':' + String(index % 4 * 15).padStart(2, '0'));
+
+function fillTimes(select, value, after = '') {
+  // Keep previously saved times even if they fall between quarter hours.
+  const choices = value && !quarterHours.includes(value) ? [...quarterHours, value].sort() : quarterHours;
+  select.replaceChildren(new Option('—', ''), ...choices.filter(time => time > after)
+    .map(time => new Option(time, time)));
+  select.value = value || '';
+}
+
+function updateEndTimes(value) {
+  endTime.disabled = !startTime.value;
+  fillTimes(endTime, value > startTime.value && startTime.value ? value : '', startTime.value);
+}
+
+startTime.onchange = () => updateEndTimes(endTime.value);
+function suggestEndTime() {
+  if (!startTime.value || endTime.value) return;
+  const [hours, minutes] = startTime.value.split(':').map(Number);
+  const index = Math.ceil((hours * 60 + minutes + 30) / 15);
+  if (index < quarterHours.length) endTime.value = quarterHours[index];
+}
+endTime.onpointerdown = suggestEndTime;
+endTime.onkeydown = event => {
+  if ([' ', 'Enter', 'F4', 'ArrowDown', 'ArrowUp'].includes(event.key)) suggestEndTime();
+};
+
 function openTask(task, defaults = {}) {
   currentTask = task;
   taskForm.reset();
   options(taskForm.elements.sectionId, 'Без раздела');
   const values = task || defaults;
-  for (const key of ['title', 'kind', 'repeat', 'sectionId', 'planned', 'time', 'endTime']) {
+  const isEvent = values.kind === 'event';
+  taskForm.elements.kind.value = isEvent ? 'event' : 'task';
+  taskForm.elements.planned.required = isEvent;
+  $('subtasks-group').hidden = isEvent;
+  $('event-time').hidden = !isEvent;
+  $('date-fields').classList.toggle('triple', !isEvent);
+  $(isEvent ? 'event-time' : 'date-fields').append(taskForm.elements.repeat.closest('label'));
+  for (const key of ['title', 'repeat', 'sectionId', 'planned']) {
     if (values[key]) taskForm.elements[key].value = values[key];
   }
-  updateRepeatAvailability();
+  fillTimes(startTime, values.time);
+  updateEndTimes(values.endTime);
   $('steps').replaceChildren();
-  task?.steps.forEach(addStep);
-  $('task-heading').textContent = task ? 'Редактировать запись' : 'Новая запись';
+  if (!isEvent) task?.steps.forEach(addStep);
+  $('task-heading').textContent = isEvent ? 'Встреча или событие' : 'Задача';
   $('delete-task').hidden = !task;
   taskForm.querySelector('.error').textContent = '';
   taskDialog.showModal();
 }
-
-function updateRepeatAvailability() {
-  const repeat = taskForm.elements.repeat;
-  repeat.disabled = taskForm.elements.kind.value !== 'task';
-  if (repeat.disabled) repeat.value = '';
-}
-taskForm.elements.kind.onchange = updateRepeatAvailability;
 
 function openSection(section) {
   currentSection = section;
@@ -762,7 +793,8 @@ function saveTask(closeOnSuccess) {
   data.sectionId ||= null;
   data.done = currentTask?.done ?? false;
   data.repeat ||= '';
-  data.steps = [...$('steps').children].map(row => {
+  data.endTime ||= '';
+  data.steps = data.kind === 'event' ? (currentTask?.steps ?? []) : [...$('steps').children].map(row => {
     const [done, title] = row.querySelectorAll('input');
     return { done: done.checked, title: title.value, planned: row.dataset.planned };
   });
@@ -776,7 +808,6 @@ function saveTask(closeOnSuccess) {
     const saved = task ? await api('tasks/' + task.id, 'PUT', data) : await api('tasks', 'POST', data);
     if (!closeOnSuccess) {
       currentTask = { notes: '', deadline: '', ...data, id: saved.id, revision: saved.revision };
-      $('task-heading').textContent = 'Редактировать запись';
       $('delete-task').hidden = false;
     }
   }, closeOnSuccess);
@@ -814,7 +845,8 @@ $('filter-status').oninput = renderTaskView;
 $('back').onclick = () => move(-1);
 $('forward').onclick = () => move(1);
 $('mini-title').onclick = () => show('calendar');
-$('day-add').onclick = () => openTask(null, { planned: selected });
+$('day-add').onclick = () => openTask(null, { kind: 'task', planned: selected });
+$('event-add').onclick = () => openTask(null, { kind: 'event', planned: selected });
 $('side-add').onclick = () => openSection();
 $('task-filters').onclick = () => {
   show('all');
@@ -832,10 +864,26 @@ $('filter-section').oninput = () => {
   renderList();
   updateQuickSection();
 };
-$('new-task').onclick = () => openTask(null, {
-  planned: view === 'calendar' || view === 'today' ? selected : '', sectionId: sectionOf(view)?.id
-});
-$('add-day').onclick = () => openTask(null, { planned: selected });
+const entryMenu = $('entry-menu');
+for (const trigger of [$('new-task'), $('add-day')]) {
+  trigger.onclick = () => {
+    const rect = trigger.getBoundingClientRect();
+    entryMenu.style.right = Math.max(8, innerWidth - rect.right) + 'px';
+    const above = innerHeight - rect.bottom < 120 && rect.top > 120;
+    entryMenu.style.top = above ? 'auto' : rect.bottom + 5 + 'px';
+    entryMenu.style.bottom = above ? innerHeight - rect.top + 5 + 'px' : 'auto';
+  };
+}
+for (const choice of entryMenu.querySelectorAll('button')) {
+  choice.onclick = () => {
+    entryMenu.hidePopover();
+    openTask(null, {
+      kind: choice.value,
+      planned: view === 'calendar' || view === 'today' ? selected : '',
+      sectionId: sectionOf(view)?.id
+    });
+  };
+}
 $('new-section').onclick = () => {
   closeDisclosure(sectionsMenu, true);
   openSection();
