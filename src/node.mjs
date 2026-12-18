@@ -18,6 +18,13 @@ const files = new Map([
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/icon.svg', ['icon.svg', 'image/svg+xml']],
+  ['/today.js', ['today.js', 'text/javascript; charset=utf-8']],
+  ['/favicon.png', ['favicon.png', 'image/png']],
+  ['/rsa.png', ['rsa.png', 'image/png']],
+  ['/apple-touch-icon.png', ['apple-touch-icon.png', 'image/png']],
+  ['/rsa-192.png', ['rsa-192.png', 'image/png']],
+  ['/rsa-maskable.png', ['rsa-maskable.png', 'image/png']],
+  ['/rsa-512.png', ['rsa-512.png', 'image/png']],
   ['/manifest.webmanifest', ['manifest.webmanifest', 'application/manifest+json']]
 ]);
 const app = createApp({

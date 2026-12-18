@@ -1,0 +1,57 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { dashboard, greeting } from '../public/today.js';
+
+const today = '2026-12-18';
+const tomorrow = '2026-12-19';
+const task = { id: 'a', title: 'Отчёт', kind: 'task', planned: today, done: true, sectionId: 'work' };
+const event = { ...task, id: 'b', kind: 'event', time: '10:00', endTime: '11:00' };
+const day = (items, query) => dashboard(items, today, today, '10:30', query);
+
+test('empty day excludes events and undated tasks', () => {
+  const data = day([event, { ...task, planned: '' }]);
+  assert.equal(data.total, 0);
+  assert.equal(data.percent, null);
+  assert.deepEqual(data.tasks, []);
+});
+
+test('count saved occurrences once and ignore nested steps', () => {
+  const first = { ...task, steps: [{ done: true }], repeat: 'daily', successorId: 'next' };
+  const next = { ...task, id: 'next', planned: tomorrow, done: false };
+  const records = [first, next, first, event];
+  assert.equal(day(records).total, 1);
+  assert.equal(day(records).percent, 100);
+  assert.equal(dashboard(records, tomorrow, today, '10:30').percent, 0);
+});
+
+test('title search narrows rows and markers without changing rounded progress', () => {
+  const data = day([task, { ...task, id: 'c', done: false }, {
+    ...task, id: 'd', title: 'Звонок', sectionId: 'personal', notes: 'отчёт'
+  }], ' ОТЧЁТ ');
+  assert.equal(data.tasks.length, 2);
+  assert.deepEqual([...data.markers.get(today)], ['work']);
+  assert.equal(data.done, 2);
+  assert.equal(data.total, 3);
+  assert.equal(data.percent, 67);
+});
+
+test('past day does not double-list its own overdue records', () => {
+  const past = { ...task, id: 'past', planned: '2026-12-17', done: false };
+  const items = [past, { ...task, planned: past.planned }, event];
+  assert.deepEqual(day(items).overdue, [past]);
+  assert.deepEqual(dashboard(items, past.planned, today, '10:30').overdue, []);
+});
+
+test('today shows ongoing and upcoming events, other dates show the selected schedule', () => {
+  const past = { ...event, id: 'past', time: '08:00', endTime: '09:00' };
+  const future = { ...event, id: 'future', planned: tomorrow };
+  const records = [past, event, future];
+  assert.deepEqual(day(records).events, [event]);
+  assert.deepEqual(dashboard(records, tomorrow, today, '23:00').events, [future]);
+  assert.deepEqual(dashboard(records, today, tomorrow, '23:00').events, [past, event]);
+});
+
+test('local greeting covers all four parts of the day', () => {
+  assert.deepEqual([0, 5, 12, 18, 23].map(greeting),
+    ['Доброй ночи!', 'Доброе утро!', 'Добрый день!', 'Добрый вечер!', 'Доброй ночи!']);
+});
