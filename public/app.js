@@ -37,6 +37,7 @@ const quickOptions = $('quick-task-options');
 const quickDate = $('quick-date');
 const quickSection = $('quick-section');
 const quickStatus = $('quick-task-status');
+let quickStatusTimer;
 const disclosures = [plannerMenu, quickDate, quickSection];
 
 function element(tag, text, className) {
@@ -360,7 +361,7 @@ function render() {
     else control.removeAttribute('aria-current');
   }
   options($('filter-section'), 'Все разделы');
-  options(quickTaskForm.elements.sectionId, 'Без раздела');
+  renderQuickSectionChoices();
   updateQuickSection();
   if (view === 'calendar') renderCalendar();
   else renderList();
@@ -457,16 +458,37 @@ function indicateQuickChoice(details, label, value) {
   control.setAttribute('aria-label', control.title);
 }
 
+function renderQuickSectionChoices() {
+  const section = quickTaskForm.elements.sectionId;
+  const choices = [{ id: '', name: 'Без раздела' }, ...snapshot.sections];
+  $('quick-section-list').replaceChildren(...choices.map(({ id, name }) => {
+    const choice = button(name, () => {
+      section.value = id;
+      section.setAttribute('data-chosen', '');
+      updateQuickSection();
+      closeDisclosure(quickSection);
+      quickTitle.focus();
+    });
+    choice.dataset.sectionId = id;
+    return choice;
+  }));
+}
+
 function updateQuickSection() {
   const section = quickTaskForm.elements.sectionId;
   if (!section.hasAttribute('data-chosen')) {
     section.value = sectionOf(view)?.id || $('filter-section').value;
+  }
+  if (section.value && !sectionOf(section.value)) section.value = '';
+  for (const choice of $('quick-section-list').children) {
+    choice.setAttribute('aria-pressed', String(choice.dataset.sectionId === section.value));
   }
   indicateQuickChoice(quickSection, 'Раздел новой задачи', sectionOf(section.value)?.name);
 }
 
 function updateQuickDate() {
   const value = quickTaskForm.elements.planned.value;
+  $('quick-date-caption').textContent = value ? shortDate.format(localDate(value)) : '';
   indicateQuickChoice(quickDate, 'Дата новой задачи', value && fullDate.format(localDate(value)));
 }
 
@@ -476,11 +498,21 @@ function openQuickOptions() {
 
 quickTitle.addEventListener('focus', openQuickOptions);
 quickTitle.addEventListener('click', openQuickOptions);
-quickTaskForm.elements.planned.onchange = updateQuickDate;
-quickTaskForm.elements.planned.onblur = event => {
-  if (event.target.value && !quickDate.contains(event.relatedTarget)) {
-    closeDisclosure(quickDate);
-  }
+const quickPlanned = quickTaskForm.elements.planned;
+const quickPickDate = $('quick-pick-date');
+if (quickPlanned.showPicker) {
+  quickPlanned.tabIndex = -1;
+  quickPlanned.setAttribute('aria-hidden', 'true');
+  quickPickDate.onclick = () => quickPlanned.showPicker();
+} else {
+  // Older mobile browsers open their native picker on a tap on the date input.
+  quickPickDate.tabIndex = -1;
+  quickPickDate.setAttribute('aria-hidden', 'true');
+}
+quickPlanned.onchange = () => {
+  updateQuickDate();
+  closeDisclosure(quickDate);
+  quickTitle.focus();
 };
 for (const control of quickDate.querySelectorAll('[data-quick-date]')) {
   control.onclick = () => {
@@ -497,16 +529,10 @@ for (const control of quickDate.querySelectorAll('[data-quick-date]')) {
   };
 }
 
-quickTaskForm.elements.sectionId.onchange = event => {
-  event.target.setAttribute('data-chosen', '');
-  updateQuickSection();
-  closeDisclosure(quickSection);
-  quickTitle.focus();
-};
-
 quickTaskForm.onsubmit = async event => {
   event.preventDefault();
   if (quickTaskForm.hasAttribute('aria-busy')) return;
+  clearTimeout(quickStatusTimer);
   const { title, planned, sectionId } = quickTaskForm.elements;
   const name = title.value.trim();
   if (!name) {
@@ -535,6 +561,7 @@ quickTaskForm.onsubmit = async event => {
     updateQuickSection();
     await refresh();
     quickStatus.textContent = 'Задача создана.';
+    quickStatusTimer = setTimeout(() => { quickStatus.textContent = ''; }, 3000);
   } catch (error) {
     quickStatus.textContent = 'Не удалось создать задачу. ' + error.message;
   } finally {

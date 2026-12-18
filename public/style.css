@@ -156,27 +156,16 @@ h2 { font-size: 18px; }
 .quick-task-options { position: relative; display: flex; gap: 6px; }
 .quick-task-options .icon-control { width: 88px; }
 .quick-picker { inset-inline-start: 0; width: min(100%, 18rem); display: grid; gap: 8px; }
-.quick-picker input, .quick-picker select { width: 100%; }
-#quick-date .quick-picker, #quick-date label { grid-template-columns: minmax(0, 1fr); }
-.quick-date-field {
-  min-inline-size: 0;
-  overflow: clip;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: #fff;
-}
-.quick-date-field:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
-.quick-date-field input {
-  display: block;
-  -webkit-appearance: none;
-  appearance: none;
-  min-inline-size: 0;
-  max-inline-size: 100%;
-  min-block-size: 44px;
-  border: 0;
-  background: transparent;
-  outline: none;
-}
+#quick-date .icon-control { display: flex; justify-content: center; gap: 4px; width: auto; min-width: 88px; padding-inline: 6px; }
+#quick-date-caption { font-size: 14px; }
+#quick-date-caption:empty { display: none; }
+.quick-date-choice { position: relative; display: grid; }
+.quick-date-choice:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.quick-date-choice input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.quick-date-choice input[aria-hidden=true] { pointer-events: none; }
+#quick-section-list { max-height: 50dvh; overflow: auto; }
+#quick-section-list button { text-align: start; overflow-wrap: anywhere; }
+#quick-section-list [aria-pressed=true] { background: #eceaff; border-color: var(--accent); }
 .quick-date-shortcuts { display: flex; flex-wrap: wrap; gap: 4px; }
 .quick-date-shortcuts button { padding-inline: 8px; }
 .quick-task .icon-control[data-selected] { background: #eceaff; border-color: var(--accent); }
