@@ -127,11 +127,13 @@ function entry(task, { taskList = false, compact = false } = {}) {
   const title = element('strong', task.title, 'entry-title');
   if (compact) {
     const event = task.kind === 'event';
-    const time = task.time && (task.endTime ? task.time + ' – ' + task.endTime : task.time);
-    if (event) item.append(element('i', '', 'dot ' + (section?.color || '')), element('span', time || 'Весь день', 'time'));
-    item.append(title);
-    if (progress) item.append(element('small', progress));
-    if (!event && task.time) item.append(element('span', task.time, 'time'));
+    if (event) item.append(element('i', '', 'dot ' + (section?.color || '')));
+    const time = event && task.endTime ? task.time + ' – ' + task.endTime : task.time;
+    const meta = [progress, time || (event ? 'Весь день' : '')].filter(Boolean).join(' · ');
+    const content = element('span', '', 'entry-content');
+    content.append(title);
+    if (meta) content.append(element('small', meta));
+    item.append(content);
     if (section) item.append(element('span', section.name, 'tag ' + section.color));
   } else {
     const dateInfo = [

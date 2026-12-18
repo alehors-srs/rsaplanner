@@ -317,8 +317,14 @@ h2, h3 { font-weight: 600; }
 #daily .entry-row + .entry-row, #timeline .entry-row + .entry-row { border-top: 1px solid var(--line); }
 #dashboard .entry { flex-wrap: wrap; padding: 9px 0; min-height: 48px; font-weight: 400; }
 .entry-title { overflow-wrap: anywhere; min-width: 0; }
-#dashboard .entry-title { flex: 1 1 130px; }
-.tag, .time { font-size: var(--meta-size); color: var(--muted); }
+#dashboard .entry-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 130px;
+  min-width: 0;
+  gap: 4px;
+}
+.tag, .entry-content small { font-size: var(--meta-size); color: var(--muted); }
 .tag { background: color-mix(in srgb,var(--tag) 12%,white); color: color-mix(in srgb,var(--tag) 65%,black); border-radius: 7px; padding: 3px 8px; overflow-wrap: anywhere; max-width: 100%; }
 .tag::before { content: ""; background: var(--tag); width: 8px; height: 8px; display: inline-block; }
 #timeline { position: relative; }
@@ -327,7 +333,6 @@ h2, h3 { font-weight: 600; }
 #timeline .entry-row:first-child .entry::before { top: 50%; }
 #timeline .entry-row:last-child .entry::before { bottom: 50%; }
 #timeline i { position: absolute; left: 1px; top: calc(50% - 5px); box-shadow: 0 0 0 3px white; }
-#timeline .time { min-width: 100px; font-size: 15px; }
 #summary { display: flex; gap: 18px; justify-content: center; align-items: center; flex-wrap: wrap; padding: 14px 0; }
 #summary strong { font-size: 22px; display: block; }
 .ring { width: 138px; aspect-ratio: 1; display: grid; place-items: center; font-size: 30px; font-weight: 700; border-radius: 50%; background: radial-gradient(closest-side,white 83%,transparent 84%),conic-gradient(var(--success) var(--value),#dcf7e4 0); }
@@ -347,7 +352,6 @@ h2, h3 { font-weight: 600; }
   .card { padding: 12px; }
   #dashboard { gap: 12px; }
   .mini, .daily, .progress, .events { grid-column: span 6; }
-  #timeline .time { flex-basis: 100%; }
 }
 @media (min-width: 768px) and (max-width: 1023px) {
   body { grid-template-columns: 100px minmax(0,1fr); }
@@ -400,10 +404,9 @@ h2, h3 { font-weight: 600; }
   #dates [aria-pressed=true] small { color: white; }
   #daily .entry-row { grid-template-columns: 44px minmax(0,1fr); }
   #dashboard .entry { gap: 6px; padding-block: 10px; }
-  #dashboard .entry-title { flex-basis: 110px; }
+  #dashboard .entry-content { flex-basis: 110px; }
   .tag { font-size: 13px; }
   #timeline .entry { padding-left: 20px; }
-  #timeline .time { flex-basis: 100%; }
   #timeline .tag { display: none; }
   .day { --day-min-height: 52px; padding: 0; text-align: center; }
   .day-number { min-width: 0; width: 100%; }
