@@ -44,11 +44,9 @@
   </aside>
   <main>
     <header class="page-head">
+      <input id="search" type="search" hidden placeholder="Поиск по названию" aria-label="Поиск по названию">
       <div><p id="today-label" class="eyebrow"></p><h1 id="heading">Задачи</h1></div>
-      <div class="page-actions">
-        <input id="search" type="search" hidden placeholder="Поиск по названию" aria-label="Поиск по названию">
-        <button id="new-task" class="primary" disabled>＋ Новая запись</button>
-      </div>
+      <button id="new-task" class="primary" hidden disabled>＋ Новая запись</button>
     </header>
     <p id="status" role="status">Загрузка…</p>
     <section id="calendar" hidden>

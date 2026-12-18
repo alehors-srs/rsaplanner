@@ -384,6 +384,7 @@ function render() {
   $('calendar').hidden = view !== 'calendar';
   $('list').hidden = view === 'calendar';
   $('search').hidden = view === 'calendar';
+  $('new-task').hidden = view !== 'calendar';
   $('edit-section').hidden = !section;
   $('date-filter-label').hidden = view === 'calendar';
   $('section-filter-label').hidden = view !== 'all';
