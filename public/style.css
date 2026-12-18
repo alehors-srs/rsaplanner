@@ -197,7 +197,7 @@ h2 { font-size: calc(18px + var(--font-increase)); }
   gap: 6px;
   margin-bottom: 10px;
 }
-.quick-task-options { position: relative; display: flex; gap: 6px; }
+.quick-task-options { position: relative; display: flex; flex-wrap: wrap; gap: 6px; }
 .quick-task-options .icon-control { width: 88px; }
 .quick-picker { inset-inline-start: 0; width: min(100%, 18rem); display: grid; gap: 8px; }
 #quick-date .icon-control { display: flex; justify-content: center; gap: 4px; width: auto; min-width: 88px; padding-inline: 6px; }
@@ -220,6 +220,7 @@ dialog::backdrop { background: #151b37a0; }
 form, label { display: grid; gap: 5px; }
 form { gap: 12px; }
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.fields label { min-width: 0; }
 .check { display: flex; align-items: center; }
 .check input, .step input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
 .step { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 5px; margin-bottom: 5px; }

@@ -4,6 +4,10 @@ import { createStore } from './store.mjs';
 export default {
   fetch(request, env) {
     const store = createStore({
+      async batch(commands) {
+        const results = await env.DB.batch(commands.map(([sql, ...values]) => env.DB.prepare(sql).bind(...values)));
+        return results.map(result => result.meta.changes);
+      },
       async all(sql, ...values) {
         return (await env.DB.prepare(sql).bind(...values).all()).results;
       },

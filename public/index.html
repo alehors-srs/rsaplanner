@@ -86,6 +86,10 @@
             <input type="hidden" name="sectionId">
             <div id="quick-section-list" class="quick-picker" role="group" aria-label="Раздел новой задачи"></div>
           </details>
+          <details id="quick-repeat" name="quick-task-options">
+            <summary class="icon-control" aria-label="Повтор новой задачи" title="Повтор новой задачи"><span aria-hidden="true">↻</span></summary>
+            <div class="quick-picker"><select name="repeat" aria-label="Повтор новой задачи"></select></div>
+          </details>
         </div>
         <button type="submit" hidden>Создать задачу</button>
         <p id="quick-task-status" role="status"></p>
@@ -97,18 +101,26 @@
     <form id="task-form">
       <div class="dialog-head"><h2 id="task-heading">Новая запись</h2><button type="button" data-close autofocus aria-label="Закрыть">×</button></div>
       <label>Название<input name="title" required maxlength="160"></label>
+      <div>
+        <div class="toolbar"><h3>Подзадачи</h3><button id="add-step" type="button">＋ Добавить</button></div>
+        <div id="steps"></div>
+      </div>
       <div class="fields">
-        <label>Тип<select name="kind"><option value="task">Задача</option><option value="event">Встреча или событие</option></select></label>
+        <label>Дата<input type="date" name="planned"></label>
         <label>Раздел<select name="sectionId"></select></label>
       </div>
       <div class="fields">
-        <label>Дата в календаре<input type="date" name="planned"></label>
+        <label>Тип<select name="kind"><option value="task">Задача</option><option value="event">Встреча или событие</option></select></label>
+        <label>Повтор<select name="repeat">
+          <option value="">Без повтора</option><option value="daily">Ежедневно</option>
+          <option value="weekdays">Рабочие дни</option><option value="weekly">Еженедельно</option>
+          <option value="monthly">Ежемесячно</option><option value="yearly">Ежегодно</option>
+        </select></label>
+      </div>
+      <div class="fields">
         <label>Начало<input type="time" name="time"></label>
         <label>Окончание<input type="time" name="endTime"></label>
       </div>
-      <label class="check"><input name="done" type="checkbox"> Завершено</label>
-      <div class="toolbar"><h3>Подзадачи</h3><button id="add-step" type="button">＋ Добавить</button></div>
-      <div id="steps"></div>
       <p class="error" role="alert"></p>
       <div class="dialog-foot">
         <button id="delete-task" type="button" class="danger" hidden>Удалить</button>

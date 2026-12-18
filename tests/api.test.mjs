@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { createApp } from '../src/api.mjs';
-import { createStore } from '../src/store.mjs';
+import { createStore, sqliteAdapter } from '../src/store.mjs';
 import worker from '../src/worker.mjs';
 
 const origin = 'https://planner.example';
@@ -21,6 +21,7 @@ function fixture(t, useWorker, { beforeQuery, baseUrl = origin } = {}) {
   }
   const assets = () => new Response('Planner');
   const adapter = {
+    ...sqliteAdapter(db),
     async all(sql, ...values) {
       if (beforeQuery) await beforeQuery(sql);
       return db.prepare(sql).all(...values);
@@ -31,7 +32,8 @@ function fixture(t, useWorker, { beforeQuery, baseUrl = origin } = {}) {
   const store = createStore(adapter);
   const app = useWorker ? request => worker.fetch(request, {
     PLANNER_PASSWORD: password, ASSETS: { fetch: assets },
-    DB: { prepare: sql => ({ bind: (...values) => ({
+    DB: { batch: statements => adapter.batch(statements.map(statement => statement.command)).map(changes => ({ meta: { changes } })), prepare: sql => ({ bind: (...values) => ({
+      command: [sql, ...values],
       all: async () => ({ results: await adapter.all(sql, ...values) }),
       run: () => ({ meta: db.prepare(sql).run(...values) })
     }) }) }
@@ -95,6 +97,48 @@ for (const useWorker of [false, true]) {
     const [{ id, revision, ...saved }] = tasks;
     assert.deepEqual(saved, { ...form, notes: '', deadline: '' });
     assert.equal((await call('/api/tasks/' + id, 'PUT', { ...form, revision })).status, 400);
+  });
+
+  test(runtime + ' advances a series once per completed task', async t => {
+    const { call } = await fixture(t, useWorker).browser();
+    const tasks = async () => (await (await call('/api/state')).json()).tasks;
+    const form = { ...task, sectionId: null, repeat: 'monthly', planned: '2028-01-31', deadline: '' };
+    assert.equal((await call('/api/tasks', 'POST', { ...form, repeat: 'hourly' })).status, 400);
+    assert.equal((await call('/api/tasks', 'POST', form)).status, 201);
+    const initial = await tasks();
+    assert.equal(initial.length, 1);
+    const [first] = initial;
+    const finish = item => call('/api/tasks/' + item.id, 'PUT', { ...item, done: true });
+    const responses = await Promise.all([finish(first), finish(first)]);
+    assert.deepEqual(responses.map(response => response.status).sort(), [200, 409]);
+    let series = await tasks();
+    assert.equal(series.length, 2);
+    const second = series.find(item => !item.done);
+    assert.equal(second.planned, '2028-02-29');
+    assert.equal(second.steps[0].done, false);
+    assert.equal(second.time, form.time);
+    assert.equal((await finish(series.find(item => item.done))).status, 200);
+    assert.equal((await finish(second)).status, 200);
+    series = await tasks();
+    assert.equal(series.length, 3);
+    assert.equal(series.find(item => !item.done).planned, '2028-03-31');
+  });
+
+  test(runtime + ' schedules each interval and handles an undated task', async t => {
+    const { call } = await fixture(t, useWorker).browser();
+    for (const [repeat, planned, expected] of [
+      ['daily', '', '2028-01-01'], ['weekdays', '2027-12-31', '2028-01-03'],
+      ['weekly', '2027-12-31', '2028-01-07'], ['yearly', '2028-02-29', '2029-02-28']
+    ]) {
+      const form = { ...task, sectionId: null, title: repeat, repeat, planned, time: '', endTime: '' };
+      assert.equal((await call('/api/tasks', 'POST', form)).status, 201);
+      const state = async () => (await (await call('/api/state')).json()).tasks.filter(item => item.title === repeat);
+      const [first] = await state();
+      assert.equal((await call('/api/tasks/' + first.id, 'PUT', {
+        ...first, done: true, completedOn: '2027-12-31'
+      })).status, 200);
+      assert.equal((await state()).find(item => !item.done).planned, expected);
+    }
   });
 
   test(runtime + ' protects site and API, rejects cross-origin writes', async t => {
