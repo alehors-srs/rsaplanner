@@ -214,15 +214,18 @@ function dateGroup(planned, today, tomorrow) {
 }
 
 function renderList() {
+  for (const select of document.querySelectorAll('.task-filters select')) {
+    const caption = select.previousElementSibling;
+    caption.textContent = select.selectedOptions[0]?.textContent ?? '';
+    select.title = caption.textContent;
+  }
   const search = view === 'all' ? $('search').value : '';
   $('toggle-search').toggleAttribute('data-selected', Boolean(search.trim()));
   const sectionId = view === 'all' ? $('filter-section').value : view;
   const status = $('filter-status').value;
-  const dateFilter = $('filter-date').value;
   const tasks = snapshot.tasks.filter(task =>
     (!sectionId || task.sectionId === sectionId) &&
     matchesStatus(task, status) &&
-    (!dateFilter || Boolean(task.planned) === (dateFilter === 'scheduled')) &&
     matchesTitle(task, search)
   ).sort(chronological);
   const list = $('list-items');
@@ -474,7 +477,6 @@ function render() {
   $('dashboard').hidden = !home;
   $('task-tools').hidden = view !== 'all';
   $('list').hidden = home || view === 'calendar';
-  $('date-filter-label').hidden = home || view === 'calendar';
   $('edit-section').hidden = !section;
   $('new-task').disabled = !ready;
   $('add-day').disabled = !ready;
@@ -503,7 +505,6 @@ function show(next) {
   $('search').value = '';
   setSearchExpanded(false);
   $('filter-status').value = 'open';
-  $('filter-date').value = '';
   $('filter-section').value = '';
   render();
 }
@@ -870,7 +871,6 @@ function setSearchExpanded(expanded) {
 }
 $('toggle-search').onclick = () => setSearchExpanded($('search').hidden);
 $('search').oninput = renderTaskView;
-$('filter-date').oninput = renderList;
 $('filter-status').oninput = renderTaskView;
 $('back').onclick = () => move(-1);
 $('forward').onclick = () => move(1);
