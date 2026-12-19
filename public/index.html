@@ -25,7 +25,6 @@
           <div class="side-heading"><span>Разделы</span><button id="new-section" type="button" aria-label="Создать раздел">＋</button></div>
           <div id="sections" class="section-links" role="group" aria-label="Разделы"></div>
           <button id="edit-section" type="button" hidden>Настроить раздел</button>
-          <label id="section-filter-label">Раздел<select id="filter-section"></select></label>
         </div>
       </details>
       <details id="planner-menu" name="planner-navigation">
@@ -34,15 +33,9 @@
           <span class="mobile-label">Ещё</span>
         </summary>
         <div class="menu-panel">
-          <div class="menu-filters">
-            <button type="button" id="task-filters">Фильтры задач</button>
-            <label>Статус<select id="filter-status">
-              <option value="">Любой статус</option><option value="open" selected>Открытые</option><option value="done">Завершённые</option>
-            </select></label>
-            <label id="date-filter-label">Дата<select id="filter-date">
-              <option value="">Любая дата</option><option value="scheduled">Запланированные</option><option value="unscheduled">Без даты</option>
-            </select></label>
-          </div>
+          <label class="menu-filters" id="date-filter-label">Дата<select id="filter-date">
+            <option value="">Любая дата</option><option value="scheduled">Запланированные</option><option value="unscheduled">Без даты</option>
+          </select></label>
           <button id="export" type="button">Скачать данные</button>
           <button id="logout" type="button">Выйти</button>
         </div>
@@ -111,7 +104,20 @@
       </div>
     </section>
     <section id="list" hidden>
-      <label class="lookup" hidden><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg><input id="search" type="search" placeholder="Поиск по названию" aria-label="Поиск по названию"></label>
+      <div id="task-tools" hidden>
+        <div class="task-filters">
+          <button type="button" id="toggle-search" class="icon-control" aria-label="Поиск по названию" aria-expanded="false" aria-controls="search">
+            <svg class="symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg>
+          </button>
+          <label>Разделы<select id="filter-section"></select></label>
+          <label>Статус<select id="filter-status">
+            <option value="open" selected>Открытые</option>
+            <option value="done">Завершённые</option>
+            <option value="">Все</option>
+          </select></label>
+        </div>
+        <input id="search" type="search" placeholder="Поиск по названию" aria-label="Поиск по названию" hidden>
+      </div>
       <form id="quick-task" class="quick-task" hidden>
         <input name="title" aria-label="Добавить задачу" placeholder="Добавить задачу" required maxlength="160" enterkeyhint="done">
         <div id="quick-task-options" class="quick-task-options" hidden>

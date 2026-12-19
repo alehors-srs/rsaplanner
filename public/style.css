@@ -107,7 +107,7 @@ small { color: var(--muted); display: block; }
   overflow: auto;
 }
 .menu-filters { display: grid; gap: 8px; border-block: 1px solid var(--line); padding-block: 10px; }
-#filter-section, .menu-filters select { width: 100%; font-size: inherit; }
+.menu-filters select { width: 100%; font-size: inherit; }
 .side-heading, .page-head, .toolbar, .dialog-head, .dialog-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .side-heading { color: var(--muted); }
 .side-heading button { min-height: 30px; padding: 0 8px; }
@@ -198,7 +198,7 @@ h2 { font-size: calc(18px + var(--font-increase)); }
 }
 .task-group[open] > summary::before { transform: rotate(135deg); }
 .group-count { color: var(--muted); font-weight: var(--regular); }
-.quick-task > input, .task-group > :is(.entry-row, .entry) {
+#search, .task-group > :is(.entry-row, .entry) {
   /* Two text lines, button padding and both borders of a task row. */
   min-height: max(52px, calc((var(--text-size) + var(--meta-size)) * 1.45 + 18px));
 }
@@ -275,10 +275,38 @@ details[open] > .sections-control { border-color: var(--line); }
 .side-heading button, #actions, .card header button { border: none; padding: 0; min-height: 44px; min-width: 44px; background: transparent; font-size: 23px; }
 .section-links .dot, .tag::before { border-radius: 3px; margin-right: 9px; }
 .page-head { flex-wrap: nowrap; margin-bottom: 20px; }
-.lookup { display: block; position: relative; margin-bottom: 12px; max-width: 690px; }
-.lookup svg { position: absolute; left: 14px; top: 12px; color: var(--muted); }
-#search { min-height: 46px; padding-left: 46px; background: #edf2fa; border-radius: 12px; }
-#search:focus { background: white; }
+#task-tools { display: grid; gap: 10px; margin-bottom: 12px; }
+.task-filters { display: flex; gap: 8px; }
+.task-filters button { padding: 0; }
+.task-filters label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: white;
+  font-weight: var(--semibold);
+}
+.task-filters label::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.task-filters select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.task-filters label:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.task-filters label:hover { border-color: var(--accent); }
+#toggle-search[data-selected], .task-filters label:has(option:checked:not(:first-child)) {
+  background: var(--active);
+  border-color: var(--accent);
+  color: var(--navy);
+}
+.quick-task > input { max-width: 690px; min-height: 46px; background: #edf2fa; border-radius: 12px; }
+.quick-task > input:focus { background: white; }
 #new-task { min-height: 44px; margin-left: auto; }
 #actions { background: white; display: grid; place-items: center; }
 #welcome { position: relative; isolation: isolate; margin-bottom: 18px; }
@@ -406,7 +434,7 @@ h2, h3 { font-weight: 600; }
   .menu-panel { top: auto; bottom: calc(100% + 6px); left: 10px; width: calc(100% - 20px); max-height: 65vh; max-height: 65dvh; }
   main { display: flex; flex-direction: column; padding: 14px 12px calc(var(--bar) + 22px); }
   .page-head { margin: 0; }
-  .lookup { max-width: none; }
+  .quick-task > input { max-width: none; }
   #new-task { position: absolute; top: calc(13px + env(safe-area-inset-top)); right: calc(16px + env(safe-area-inset-right)); width: 44px; padding: 0; font-size: 24px; }
   #welcome { order: -1; margin-bottom: 10px; }
   .home #welcome { background: transparent; padding: 0 4px 12px; box-shadow: none; border-radius: 0; }
@@ -449,7 +477,7 @@ h2, h3 { font-weight: 600; }
     overscroll-behavior: contain;
   }
   input, select, textarea { max-inline-size: 100%; }
-  input:not([type=checkbox]), select, textarea, #filter-section, .menu-filters select, .step input:not([type=checkbox]) { font-size: max(16px,1rem); min-height: 44px; }
+  input:not([type=checkbox]), select, textarea, .menu-filters select, .step input:not([type=checkbox]) { font-size: max(16px,1rem); min-height: 44px; }
   .quick-picker { max-height: 40dvh; overflow: auto; }
   .dialog-foot { padding-bottom: env(safe-area-inset-bottom); }
   .login-page { padding: 16px; }

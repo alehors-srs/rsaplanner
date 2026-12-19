@@ -215,6 +215,7 @@ function dateGroup(planned, today, tomorrow) {
 
 function renderList() {
   const search = view === 'all' ? $('search').value : '';
+  $('toggle-search').toggleAttribute('data-selected', Boolean(search.trim()));
   const sectionId = view === 'all' ? $('filter-section').value : view;
   const status = $('filter-status').value;
   const dateFilter = $('filter-date').value;
@@ -471,13 +472,10 @@ function render() {
   const home = view === 'today';
   document.body.classList.toggle('home', home);
   $('dashboard').hidden = !home;
-  $('search').parentElement.hidden = view !== 'all';
+  $('task-tools').hidden = view !== 'all';
   $('list').hidden = home || view === 'calendar';
-  $('task-filters').hidden = !home;
-  $('filter-status').parentElement.hidden = home;
-  $('edit-section').hidden = !section;
   $('date-filter-label').hidden = home || view === 'calendar';
-  $('section-filter-label').hidden = view !== 'all';
+  $('edit-section').hidden = !section;
   $('new-task').disabled = !ready;
   $('add-day').disabled = !ready;
   quickTaskForm.hidden = !ready;
@@ -503,6 +501,7 @@ function show(next) {
   if (view === 'today') selected = dayKey();
   window.scrollTo(0, 0);
   $('search').value = '';
+  setSearchExpanded(false);
   $('filter-status').value = 'open';
   $('filter-date').value = '';
   $('filter-section').value = '';
@@ -864,6 +863,12 @@ for (const control of $('modes').querySelectorAll('button')) control.onclick = (
   mode = control.dataset.mode;
   renderCalendar();
 };
+function setSearchExpanded(expanded) {
+  $('search').hidden = !expanded;
+  $('toggle-search').setAttribute('aria-expanded', String(expanded));
+  if (expanded) $('search').focus();
+}
+$('toggle-search').onclick = () => setSearchExpanded($('search').hidden);
 $('search').oninput = renderTaskView;
 $('filter-date').oninput = renderList;
 $('filter-status').oninput = renderTaskView;
@@ -873,11 +878,6 @@ $('mini-title').onclick = () => show('calendar');
 $('day-add').onclick = () => openTask(null, { kind: 'task', planned: selected });
 $('event-add').onclick = () => openTask(null, { kind: 'event', planned: selected });
 $('side-add').onclick = () => openSection();
-$('task-filters').onclick = () => {
-  show('all');
-  plannerMenu.open = true;
-  $('filter-status').focus();
-};
 $('actions').onclick = () => {
   plannerMenu.open = true;
   plannerMenu.querySelector('summary').focus();
