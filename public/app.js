@@ -1,4 +1,4 @@
-import { dashboard, greeting, matchesTitle } from './today.js';
+import { dashboard, greeting, initialNavigation, matchesTitle, syncNavigation } from './today.js';
 
 const $ = id => document.getElementById(id);
 const fullDate = new Intl.DateTimeFormat('ru', { dateStyle: 'full' });
@@ -18,8 +18,7 @@ function shift(date, days) {
 const monday = date => shift(date, -(date.getDay() + 6) % 7);
 let selected = dayKey();
 const mobile = matchMedia('(max-width: 767px)');
-let mode = mobile.matches ? 'day' : 'month';
-let view = 'today';
+let { view, mode } = initialNavigation();
 let snapshot = { sections: [], tasks: [] };
 let currentTask;
 let currentSection;
@@ -215,7 +214,7 @@ function dateGroup(planned, today, tomorrow) {
 }
 
 function renderList() {
-  const search = $('search').value;
+  const search = view === 'all' ? $('search').value : '';
   const sectionId = view === 'all' ? $('filter-section').value : view;
   const status = $('filter-status').value;
   const dateFilter = $('filter-date').value;
@@ -325,10 +324,9 @@ function renderCalendar() {
   const start = mode === 'month' ? monday(new Date(date.getFullYear(), date.getMonth(), 1, 12)) : monday(date);
   const days = mode === 'month' ? 42 : 7;
   const status = $('filter-status').value;
-  const search = $('search').value;
   const byDate = new Map();
   for (const task of [...snapshot.tasks].sort(chronological)) {
-    if (!task.planned || !matchesStatus(task, status) || !matchesTitle(task, search)) continue;
+    if (!task.planned || !matchesStatus(task, status)) continue;
     if (!byDate.has(task.planned)) byDate.set(task.planned, []);
     byDate.get(task.planned).push(task);
   }
@@ -435,7 +433,7 @@ function renderToday() {
   const current = selected === today;
   const label = shortDate.format(date);
   const time = now.toTimeString().slice(0, 5);
-  const data = dashboard(snapshot.tasks, selected, today, time, $('search').value);
+  const data = dashboard(snapshot.tasks, selected, today, time);
   $('heading').textContent = greeting(now.getHours()) + ' 👋';
   $('today-label').textContent = fullDate.format(now);
   renderMini(data.markers, date, today);
@@ -461,7 +459,7 @@ function renderToday() {
     ['timeline', data.events, current ? 'Сегодня больше нет событий' : 'Нет событий']
   ]) {
     const rows = items.sort(chronological).map(task => entry(task, { taskList: true, compact: true }));
-    $(id).replaceChildren(...(rows.length ? rows : [element('p', $('search').value.trim() ? 'Совпадений нет' : empty, 'empty')]));
+    $(id).replaceChildren(...(rows.length ? rows : [element('p', empty, 'empty')]));
   }
 }
 
@@ -473,6 +471,7 @@ function render() {
   const home = view === 'today';
   document.body.classList.toggle('home', home);
   $('dashboard').hidden = !home;
+  $('search').parentElement.hidden = view !== 'all';
   $('list').hidden = home || view === 'calendar';
   $('task-filters').hidden = !home;
   $('filter-status').parentElement.hidden = home;
@@ -490,11 +489,7 @@ function render() {
   }
   $('sections').replaceChildren(...snapshot.sections.map(sectionLink));
   $('shortcuts').replaceChildren(...snapshot.sections.map(sectionLink));
-  sectionsMenu.classList.toggle('active', Boolean(section));
-  for (const control of document.querySelectorAll('[data-view]')) {
-    if (control.dataset.view === view) control.setAttribute('aria-current', 'page');
-    else control.removeAttribute('aria-current');
-  }
+  syncNavigation(document.querySelectorAll('.sidebar [data-view], #sections-menu > summary'), view, section);
   options($('filter-section'), 'Все разделы');
   renderQuickSectionChoices();
   updateQuickSection();

@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dashboard, greeting } from '../public/today.js';
+import { dashboard, greeting, matchesTitle } from '../public/today.js';
 
 const today = '2026-12-18';
 const tomorrow = '2026-12-19';
 const task = { id: 'a', title: 'Отчёт', kind: 'task', planned: today, done: true, sectionId: 'work' };
 const event = { ...task, id: 'b', kind: 'event', time: '10:00', endTime: '11:00' };
-const day = (items, query) => dashboard(items, today, today, '10:30', query);
+const day = items => dashboard(items, today, today, '10:30');
 
 test('empty day excludes events and undated tasks', () => {
   const data = day([event, { ...task, planned: '' }]);
@@ -24,15 +24,17 @@ test('count saved occurrences once and ignore nested steps', () => {
   assert.equal(dashboard(records, tomorrow, today, '10:30').percent, 0);
 });
 
-test('title search narrows rows and markers without changing rounded progress', () => {
-  const data = day([task, { ...task, id: 'c', done: false }, {
-    ...task, id: 'd', title: 'Звонок', sectionId: 'personal', notes: 'отчёт'
-  }], ' ОТЧЁТ ');
-  assert.equal(data.tasks.length, 2);
-  assert.deepEqual([...data.markers.get(today)], ['work']);
-  assert.equal(data.done, 2);
+test('title search trims and folds case without filtering the dashboard', () => {
+  const other = { ...task, id: 'd', title: 'Звонок', sectionId: 'personal', notes: 'отчёт', done: false };
+  const items = [task, { ...task, id: 'c', done: false }, other];
+  const query = ' ОТЧЁТ ';
+  assert.deepEqual(items.filter(item => matchesTitle(item, query)), items.slice(0, 2));
+  const data = dashboard(items, today, today, '10:30', query);
+  assert.deepEqual(data.tasks, items);
+  assert.deepEqual([...data.markers.get(today)], ['work', 'personal']);
+  assert.equal(data.done, 1);
   assert.equal(data.total, 3);
-  assert.equal(data.percent, 67);
+  assert.equal(data.percent, 33);
 });
 
 test('only open tasks and events mark their section, without hiding completed rows', () => {

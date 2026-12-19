@@ -1,3 +1,15 @@
+export function initialNavigation() {
+  return { view: 'today', mode: 'month' };
+}
+
+export function syncNavigation(controls, view, section) {
+  for (const control of controls) {
+    const current = control.dataset.view ? control.dataset.view === view : Boolean(section);
+    if (current) control.setAttribute('aria-current', 'page');
+    else control.removeAttribute('aria-current');
+  }
+}
+
 export function greeting(hour) {
   if (hour < 5 || hour >= 23) return 'Доброй ночи, RSA!';
   if (hour < 12) return 'Доброе утро, RSA!';
@@ -8,7 +20,7 @@ export function matchesTitle(item, query) {
   return item.title.toLocaleLowerCase('ru').includes(query.trim().toLocaleLowerCase('ru'));
 }
 
-export function dashboard(records, selected, today, time, query = '') {
+export function dashboard(records, selected, today, time) {
   const tasks = [], events = [], overdue = [];
   const markers = new Map();
   let done = 0, total = 0;
@@ -20,7 +32,6 @@ export function dashboard(records, selected, today, time, query = '') {
       total++;
       if (item.done) done++;
     }
-    if (!matchesTitle(item, query)) continue;
     if (!item.done) {
       if (!markers.has(item.planned)) markers.set(item.planned, new Set());
       markers.get(item.planned).add(item.sectionId);
