@@ -55,7 +55,6 @@
   </aside>
   <main>
     <header class="page-head">
-      <label class="lookup"><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg><input id="search" type="search" placeholder="Поиск по названию" aria-label="Поиск по названию"></label>
       <button id="new-task" popovertarget="entry-menu" class="primary" disabled aria-label="Новая запись">＋<span> Новая запись</span></button>
       <button id="actions" aria-label="Открыть меню действий"><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24"><path stroke-width="3" d="M5 12h.2M12 12h.2M19 12h.2"/></svg></button>
     </header>
@@ -112,6 +111,7 @@
       </div>
     </section>
     <section id="list" hidden>
+      <label class="lookup" hidden><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg><input id="search" type="search" placeholder="Поиск по названию" aria-label="Поиск по названию"></label>
       <form id="quick-task" class="quick-task" hidden>
         <input name="title" aria-label="Добавить задачу" placeholder="Добавить задачу" required maxlength="160" enterkeyhint="done">
         <div id="quick-task-options" class="quick-task-options" hidden>
