@@ -106,8 +106,6 @@ small { color: var(--muted); display: block; }
   max-height: 65dvh;
   overflow: auto;
 }
-.menu-filters { display: grid; gap: 8px; border-block: 1px solid var(--line); padding-block: 10px; }
-.menu-filters select { width: 100%; font-size: inherit; }
 .side-heading, .page-head, .toolbar, .dialog-head, .dialog-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .side-heading { color: var(--muted); }
 .side-heading button { min-height: 30px; padding: 0 8px; }
@@ -276,21 +274,34 @@ details[open] > .sections-control { border-color: var(--line); }
 .section-links .dot, .tag::before { border-radius: 3px; margin-right: 9px; }
 .page-head { flex-wrap: nowrap; margin-bottom: 20px; }
 #task-tools { display: grid; gap: 10px; margin-bottom: 12px; }
-.task-filters { display: flex; gap: 8px; }
-.task-filters button { padding: 0; }
+.task-filters { display: flex; min-width: 0; gap: 8px; }
+.task-filters button { flex: none; padding: 0; }
 .task-filters label {
   position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 240px;
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 0 10px;
   border: 1px solid var(--line);
-  border-radius: 9px;
-  background: white;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--navy);
+  box-shadow: var(--shadow);
   font-weight: var(--semibold);
+}
+.task-filters .filter-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .task-filters label::after {
   content: "";
+  flex: none;
   width: 6px;
   height: 6px;
   border: solid currentColor;
@@ -477,7 +488,7 @@ h2, h3 { font-weight: 600; }
     overscroll-behavior: contain;
   }
   input, select, textarea { max-inline-size: 100%; }
-  input:not([type=checkbox]), select, textarea, .menu-filters select, .step input:not([type=checkbox]) { font-size: max(16px,1rem); min-height: 44px; }
+  input:not([type=checkbox]), select, textarea, .step input:not([type=checkbox]) { font-size: max(16px,1rem); min-height: 44px; }
   .quick-picker { max-height: 40dvh; overflow: auto; }
   .dialog-foot { padding-bottom: env(safe-area-inset-bottom); }
   .login-page { padding: 16px; }
