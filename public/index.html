@@ -123,9 +123,16 @@
                 <button type="button" data-quick-date="tomorrow">Завтра</button>
                 <button type="button" data-quick-date="next-monday">Следующий пн</button>
               </div>
-              <div class="quick-date-choice">
-                <button id="quick-pick-date" type="button">Выбрать дату</button>
-                <input name="planned" type="date" aria-label="Выбрать дату">
+              <input name="planned" type="date" hidden>
+              <button id="quick-pick-date" type="button">Выбрать дату</button>
+              <div id="quick-calendar" hidden>
+                <div class="quick-month">
+                  <button id="quick-prev" type="button" aria-label="Предыдущий месяц">‹</button>
+                  <span id="quick-month-name" aria-live="polite"></span>
+                  <button id="quick-next" type="button" aria-label="Следующий месяц">›</button>
+                </div>
+                <div id="quick-days"></div>
+                <button id="quick-clear-date" type="button">Убрать дату</button>
               </div>
             </div>
           </details>

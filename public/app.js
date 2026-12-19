@@ -694,20 +694,53 @@ quickTitle.addEventListener('focus', openQuickOptions);
 quickTitle.addEventListener('click', openQuickOptions);
 const quickPlanned = quickTaskForm.elements.planned;
 const quickPickDate = $('quick-pick-date');
-if (quickPlanned.showPicker) {
-  quickPlanned.tabIndex = -1;
-  quickPlanned.setAttribute('aria-hidden', 'true');
-  quickPickDate.onclick = () => quickPlanned.showPicker();
-} else {
-  // Older mobile browsers open their native picker on a tap on the date input.
-  quickPickDate.tabIndex = -1;
-  quickPickDate.setAttribute('aria-hidden', 'true');
-}
-quickPlanned.onchange = () => {
+const quickCalendar = $('quick-calendar');
+
+function chooseQuickDate(date) {
+  quickPlanned.value = date ? dayKey(date) : '';
   updateQuickDate();
   closeDisclosure(quickDate);
   quickTitle.focus();
+}
+
+function renderQuickMonth(date) {
+  const year = date.getFullYear();
+  const month = date.getMonth();
+  const first = new Date(year, month, 1, 12);
+  const days = $('quick-days');
+  $('quick-month-name').textContent = monthName.format(first);
+  $('quick-prev').onclick = () => renderQuickMonth(new Date(year, month - 1, 1, 12));
+  $('quick-next').onclick = () => renderQuickMonth(new Date(year, month + 1, 1, 12));
+  days.replaceChildren();
+  for (const label of ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']) days.append(element('span', label));
+  const today = dayKey();
+  for (let day = first; day.getMonth() === month; day = shift(day, 1)) {
+    const key = dayKey(day);
+    const pick = button(String(day.getDate()), () => chooseQuickDate(day));
+    if (day === first) pick.style.gridColumnStart = day.getDay() || 7;
+    pick.setAttribute('aria-label', fullDate.format(day));
+    pick.setAttribute('aria-pressed', String(key === quickPlanned.value));
+    if (key === today) pick.setAttribute('aria-current', 'date');
+    days.append(pick);
+  }
+}
+
+quickPickDate.onclick = () => {
+  renderQuickMonth(quickPlanned.value ? localDate(quickPlanned.value) : new Date());
+  $('quick-clear-date').hidden = !quickPlanned.value;
+  quickPickDate.hidden = true;
+  quickCalendar.hidden = false;
+  const focusDay = quickPlanned.value ? '[aria-pressed=true]' : '[aria-current=date]';
+  quickCalendar.querySelector(focusDay).focus();
 };
+$('quick-clear-date').onclick = () => chooseQuickDate(null);
+quickDate.addEventListener('toggle', () => {
+  if (!quickDate.open) {
+    quickCalendar.hidden = true;
+    quickPickDate.hidden = false;
+  }
+});
+
 for (const control of quickDate.querySelectorAll('[data-quick-date]')) {
   control.onclick = () => {
     const today = new Date();
@@ -716,10 +749,7 @@ for (const control of quickDate.querySelectorAll('[data-quick-date]')) {
       tomorrow: shift(today, 1),
       'next-monday': shift(monday(today), 7)
     };
-    quickTaskForm.elements.planned.value = dayKey(dates[control.dataset.quickDate]);
-    updateQuickDate();
-    closeDisclosure(quickDate);
-    quickTitle.focus();
+    chooseQuickDate(dates[control.dataset.quickDate]);
   };
 }
 
