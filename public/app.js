@@ -140,11 +140,20 @@ function entry(task, { taskList = false, compact = false } = {}) {
       task.time && (task.endTime ? task.time + '–' + task.endTime : task.time),
       task.deadline && 'до ' + shortDate.format(localDate(task.deadline)),
       task.kind === 'event' ? 'Событие' : 'Задача',
-      section?.name,
-      progress
+      section?.name
     ].filter(Boolean).join(' · ');
+    const hint = element('small', dateInfo);
+    if (isListTask && task.repeat) {
+      const icon = quickRepeat.querySelector('svg').cloneNode(true);
+      icon.classList.add('entry-repeat');
+      icon.removeAttribute('aria-hidden');
+      icon.setAttribute('role', 'img');
+      icon.setAttribute('aria-label', 'Повторяемая задача');
+      hint.append(' ·\u00a0', icon);
+    }
+    if (progress) hint.append(' · ', progress);
     const text = element('span');
-    text.append(title, element('small', dateInfo));
+    text.append(title, hint);
     item.append(element('i', '', 'dot ' + (section?.color || '')), text);
   }
   if (!taskList) return item;

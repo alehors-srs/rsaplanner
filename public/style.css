@@ -383,6 +383,7 @@ h2, h3 { font-weight: 600; }
   gap: 4px;
 }
 .tag, .entry-content small { font-size: var(--meta-size); color: var(--muted); }
+.entry-repeat { width: 1em; height: 1em; vertical-align: -0.15em; }
 .tag { background: color-mix(in srgb,var(--tag) 12%,white); color: color-mix(in srgb,var(--tag) 65%,black); border-radius: 7px; padding: 3px 8px; overflow-wrap: anywhere; max-width: 100%; }
 .tag::before { content: ""; background: var(--tag); width: 8px; height: 8px; display: inline-block; }
 #timeline { position: relative; }
