@@ -143,7 +143,7 @@ function entry(task, { taskList = false, compact = false } = {}) {
       section?.name
     ].filter(Boolean).join(' · ');
     const hint = element('small', dateInfo);
-    if (isListTask && task.repeat) {
+    if (task.kind === 'task' && task.repeat) {
       const icon = quickRepeat.querySelector('svg').cloneNode(true);
       icon.classList.add('entry-repeat');
       icon.removeAttribute('aria-hidden');
