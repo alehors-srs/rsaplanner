@@ -262,7 +262,7 @@ function renderList() {
     group.append(heading);
     for (const task of records) {
       const row = entry(task, { taskList: true });
-      if (name === 'Раньше' && task.kind === 'task' && !task.done) row.classList.add('overdue');
+      if (name === 'Раньше' && !task.done && (view === 'all' || task.kind === 'task')) row.classList.add('overdue');
       group.append(row);
     }
     sections.push(group);
@@ -439,6 +439,32 @@ function renderMini(markers, date, today) {
   }
 }
 
+function confirmMove(tasks) {
+  const dialog = $('move-dialog');
+  dialog.returnValue = '';
+  dialog.onclose = async () => {
+    if (dialog.returnValue !== 'yes') return;
+    const button = $('move-today');
+    button.disabled = true;
+    const planned = dayKey();
+    try {
+      const results = await Promise.allSettled(tasks.map(task =>
+        api('tasks/' + task.id, 'PUT', { ...task, planned })
+      ));
+      const moved = results.filter(result => result.status === 'fulfilled').length;
+      selected = planned;
+      await refresh();
+      if (moved < tasks.length) {
+        const status = $('status');
+        status.textContent = `Перенесено задач: ${moved} из ${tasks.length}. ` + status.textContent;
+      }
+    } finally {
+      button.disabled = false;
+    }
+  };
+  dialog.showModal();
+}
+
 function renderToday() {
   const now = new Date();
   const today = dayKey(now);
@@ -465,14 +491,15 @@ function renderToday() {
   } else summary.append(element('p', 'Нет задач на этот день', 'empty'));
 
   $('late').hidden = !data.overdue.length;
-  $('late').querySelector('summary').textContent = 'Просроченные задачи · ' + data.overdue.length;
-  $('overdue').replaceChildren(...data.overdue.sort(chronological).map(task => entry(task, { taskList: true })));
+  $('late').querySelector('h2').textContent = 'Просроченные задачи · ' + data.overdue.length;
+  $('move-today').onclick = () => confirmMove(data.overdue);
   for (const [id, items, empty] of [
+    ['overdue', data.overdue],
     ['daily', data.tasks, 'На этот день задач нет'],
     ['timeline', data.events, current ? 'Сегодня больше нет событий' : 'Нет событий']
   ]) {
     const rows = items.sort(chronological).map(task => entry(task, { taskList: true, compact: true }));
-    $(id).replaceChildren(...(rows.length ? rows : [element('p', empty, 'empty')]));
+    $(id).replaceChildren(...(rows.length || !empty ? rows : [element('p', empty, 'empty')]));
   }
 }
 
