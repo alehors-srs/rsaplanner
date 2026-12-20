@@ -316,7 +316,7 @@ details[open] > .sections-control { border-color: var(--line); }
 }
 .quick-task > input { max-width: 690px; min-height: 46px; background: #edf2fa; border-radius: 12px; }
 .quick-task > input:focus { background: white; }
-#new-task { min-height: 44px; }
+#new-task { display: flex; align-items: center; gap: 14px; min-height: 48px; }
 #welcome { position: relative; isolation: isolate; margin-bottom: 18px; }
 #welcome svg { display: none; }
 .home #welcome { padding: clamp(24px, 2.4vw, 40px); overflow: hidden; }
@@ -352,7 +352,7 @@ h2, h3 { font-weight: 600; }
 .day-tasks { display: flex; flex-direction: column; gap: inherit; min-width: 0; }
 .daily { flex: 1; }
 .late { container-type: inline-size; }
-#late h2 { color: #a22a3a; }
+#late h2, #late header > .symbol { color: #a22a3a; }
 #move-today { display: grid; place-items: center; flex: none; }
 @container (max-width: 390px) {
   #late header { gap: 4px; }
@@ -428,8 +428,8 @@ h2, h3 { font-weight: 600; }
   .sidebar strong { display: none; }
   .mini { padding-inline: 4px; }
   .main-nav > button, .sections-control { flex-direction: column; gap: 4px; padding: 10px 0; font-size: 13px; }
-  #new-task { padding: 6px 2px; font-size: 13px; }
   .card header { gap: 5px; }
+  #new-task { gap: 4px; padding: 2px 0; justify-content: center; min-height: 72px; }
   .daily header .symbol { display: none; }
 }
 @media (max-width: 767px) {
@@ -452,7 +452,6 @@ h2, h3 { font-weight: 600; }
   .menu-panel { top: auto; bottom: calc(100% + 6px); left: 10px; width: calc(100% - 20px); max-height: 65vh; max-height: 65dvh; }
   main { display: flex; flex-direction: column; padding: 14px 12px calc(var(--bar) + 22px); }
   .quick-task > input { max-width: none; }
-  #new-task { place-self: center; width: 44px; height: 44px; padding: 0; font-size: 24px; }
   #welcome { order: -1; margin-bottom: 10px; }
   .home #welcome { background: transparent; padding: 0 4px 12px; box-shadow: none; border-radius: 0; }
   .home #welcome svg { width: 80%; height: 75%; }
