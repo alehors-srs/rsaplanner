@@ -16,38 +16,23 @@
   <aside class="sidebar">
     <div class="brand"><img src="/rsa.png" width="42" height="42" alt=""><strong>rsaplanner</strong></div>
     <nav class="main-nav" aria-label="Основное">
+      <button id="new-task" popovertarget="entry-menu" class="primary" disabled aria-label="Новая запись">＋<span> Новая запись</span></button>
       <button data-view="today" aria-current="page"><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10 12 3 21 10V21H15V14H9V21H3Z"/></svg>Сегодня</button>
-      <button data-view="calendar"><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6Q3 4 5 4H19Q21 4 21 6V19Q21 21 19 21H5Q3 21 3 19ZM3 10H21M8 2V6M16 2V6M12 13V18M9.5 15.5H14.5"/></svg>Календарь</button>
       <button data-view="all"><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12M7.5 12 10.5 15 16.5 9"/></svg>Задачи</button>
-      <details id="sections-menu" name="planner-navigation">
-        <summary class="sections-control"><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 7 12 2 22 7 12 12ZM2 12 12 17 22 12M2 17 12 22 22 17"/></svg>Разделы</summary>
-        <div class="menu-panel">
-          <div class="side-heading"><span>Разделы</span><button id="new-section" type="button" aria-label="Создать раздел">＋</button></div>
-          <div id="sections" class="section-links" role="group" aria-label="Разделы"></div>
-          <button id="edit-section" type="button" hidden>Настроить раздел</button>
-        </div>
-      </details>
-      <details id="planner-menu" name="planner-navigation">
-        <summary class="sections-control" title="Прочее">
-          <svg class="symbol" aria-hidden="true" viewBox="0 0 24 24"><path stroke-width="3" d="M5 12h.2M12 12h.2M19 12h.2"/></svg><span class="desktop-label">Прочее</span>
-          <span class="mobile-label">Ещё</span>
+      <button data-view="calendar"><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6Q3 4 5 4H19Q21 4 21 6V19Q21 21 19 21H5Q3 21 3 19ZM3 10H21M8 2V6M16 2V6M12 13V18M9.5 15.5H14.5"/></svg>Календарь</button>
+      <details id="planner-menu">
+        <summary class="sections-control">
+          <svg class="symbol" aria-hidden="true" viewBox="0 0 24 24"><path stroke-width="3" d="M5 12h.2M12 12h.2M19 12h.2"/></svg>Ещё
         </summary>
         <div class="menu-panel">
+          <button id="open-sections" type="button">Разделы</button>
           <button id="export" type="button">Скачать данные</button>
           <button id="logout" type="button">Выйти</button>
         </div>
       </details>
     </nav>
-    <div class="side-list">
-      <div class="side-heading">Разделы<button id="side-add" aria-label="Добавить раздел">＋</button></div>
-      <div id="shortcuts" class="section-links"></div>
-    </div>
   </aside>
   <main>
-    <header class="page-head">
-      <button id="new-task" popovertarget="entry-menu" class="primary" disabled aria-label="Новая запись">＋<span> Новая запись</span></button>
-      <button id="actions" aria-label="Открыть меню действий"><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24"><path stroke-width="3" d="M5 12h.2M12 12h.2M19 12h.2"/></svg></button>
-    </header>
     <div id="welcome">
       <svg viewBox="0 0 800 160" preserveAspectRatio="none" aria-hidden="true">
         <defs>
@@ -233,6 +218,18 @@
       <p class="error" role="alert"></p>
       <div class="dialog-foot"><button type="submit" class="primary">Сохранить</button></div>
     </form>
+  </dialog>
+
+  <dialog id="sections-dialog" aria-labelledby="sections-heading">
+    <div class="dialog-head">
+      <h2 id="sections-heading">Разделы</h2>
+      <button type="button" data-close aria-label="Закрыть">×</button>
+    </div>
+    <ul id="sections" class="section-list"></ul>
+    <p id="sections-empty" hidden>Разделов пока нет</p>
+    <div class="dialog-foot">
+      <button id="new-section" type="button" class="primary">Создать раздел</button>
+    </div>
   </dialog>
 </body>
 </html>
