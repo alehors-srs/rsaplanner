@@ -449,6 +449,7 @@ h2, h3 { font-weight: 600; }
     flex-direction: column; justify-content: center; height: 57px; gap: 3px; padding: 0;
     font-size: clamp(11px,3.2vw,14px); min-width: 0; letter-spacing: -.3px;
   }
+  .sections-control { gap: 14px; }
   .menu-panel { top: auto; bottom: calc(100% + 6px); left: 10px; width: calc(100% - 20px); max-height: 65vh; max-height: 65dvh; }
   main { display: flex; flex-direction: column; padding: 14px 12px calc(var(--bar) + 22px); }
   .quick-task > input { max-width: none; }
