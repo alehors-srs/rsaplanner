@@ -55,9 +55,9 @@ textarea { resize: vertical; }
 .brand { display: flex; align-items: center; gap: 10px; margin: 0 0 30px; }
 .brand strong { font-size: calc(19px + var(--font-increase)); }
 small { color: var(--muted); display: block; }
-.main-nav, .section-links { display: flex; flex-direction: column; gap: 4px; }
-.main-nav { position: relative; font-size: var(--text-size); }
-.section-links button { font-weight: var(--regular); text-align: left; border-color: transparent; overflow-wrap: anywhere; }
+.main-nav { display: flex; flex-direction: column; gap: 4px; position: relative; font-size: var(--text-size); }
+.section-list { padding: 0; list-style: none; overflow-wrap: anywhere; }
+.section-list li { padding-block: 5px; }
 .sidebar [aria-current=page], [data-mode][aria-pressed=true] { background: var(--active); color: var(--accent); }
 .icon-control {
   display: grid;
@@ -72,7 +72,7 @@ small { color: var(--muted); display: block; }
   font-size: calc(19px + var(--font-increase));
   line-height: 1;
 }
-.main-nav > button, .sections-control {
+.main-nav > [data-view], .sections-control {
   display: flex;
   align-items: center;
   min-height: 39px;
@@ -85,7 +85,6 @@ small { color: var(--muted); display: block; }
   list-style: none;
 }
 
-#planner-menu .mobile-label { display: none; }
 .sections-control::-webkit-details-marker, .icon-control::-webkit-details-marker { display: none; }
 .icon-control:hover, details[open] > .icon-control { border-color: var(--accent); }
 .menu-panel, .quick-picker {
@@ -106,11 +105,8 @@ small { color: var(--muted); display: block; }
   max-height: 65dvh;
   overflow: auto;
 }
-.side-heading, .page-head, .toolbar, .dialog-head, .dialog-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.side-heading { color: var(--muted); }
-.side-heading button { min-height: 30px; padding: 0 8px; }
+.toolbar, .dialog-head, .dialog-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 main { width: min(100%, 1320px); margin: 0 auto; padding: 28px clamp(14px, 3vw, 44px); }
-.page-head { flex-wrap: wrap; }
 h1, h2, h3, p { margin: 0; }
 h1 { overflow-wrap: anywhere; }
 h2 { font-size: calc(18px + var(--font-increase)); }
@@ -242,7 +238,7 @@ form { gap: 12px; }
 .fields.triple { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .fields select { cursor: pointer; }
 #entry-menu {
-  position: fixed; inset: auto; margin: 0; padding: 5px;
+  position: fixed; inset: auto; margin: 0; padding: 5px; max-width: calc(100vw - 16px);
   border: 1px solid var(--line); border-radius: 12px;
   color: inherit; box-shadow: 0 6px 24px #151b3726;
 }
@@ -266,13 +262,10 @@ main { width: min(100%, 1600px); padding: 16px 24px 36px; min-width: 0; }
 .brand { color: var(--navy); }
 .brand strong { font-size: 23px; letter-spacing: -.6px; }
 .sidebar { padding: 16px 14px; }
-.main-nav > button, .sections-control { gap: 14px; min-height: 48px; border-color: transparent; }
+.main-nav > [data-view], .sections-control { gap: 14px; min-height: 48px; border-color: transparent; }
 details[open] > .sections-control { border-color: var(--line); }
-.side-list { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); }
-.side-list .side-heading { padding-left: 12px; }
-.side-heading button, #actions, .card header button { border: none; padding: 0; min-height: 44px; min-width: 44px; background: transparent; font-size: 23px; }
-.section-links .dot, .tag::before { border-radius: 3px; margin-right: 9px; }
-.page-head { flex-wrap: nowrap; margin-bottom: 20px; }
+.card header button { border: none; padding: 0; min-height: 44px; min-width: 44px; background: transparent; font-size: 23px; }
+.tag::before { border-radius: 3px; margin-right: 9px; }
 #task-tools { display: grid; gap: 10px; margin-bottom: 12px; }
 .task-filters { display: flex; min-width: 0; gap: 8px; }
 .task-filters button { flex: none; padding: 0; }
@@ -318,8 +311,7 @@ details[open] > .sections-control { border-color: var(--line); }
 }
 .quick-task > input { max-width: 690px; min-height: 46px; background: #edf2fa; border-radius: 12px; }
 .quick-task > input:focus { background: white; }
-#new-task { min-height: 44px; margin-left: auto; }
-#actions { background: white; display: grid; place-items: center; }
+#new-task { min-height: 44px; }
 #welcome { position: relative; isolation: isolate; margin-bottom: 18px; }
 #welcome svg { display: none; }
 .home #welcome { padding: clamp(24px, 2.4vw, 40px); overflow: hidden; }
@@ -409,10 +401,10 @@ h2, h3 { font-weight: 600; }
   .sidebar [data-view], .sections-control { transition-property: border-color; }
 }
 @media (hover: hover) and (pointer: fine) {
-  .main-nav > button:not([aria-current]):hover, .sections-control:not([aria-current]):hover { border-color: var(--line); }
+  .main-nav > [data-view]:not([aria-current]):hover, .sections-control:not([aria-current]):hover { border-color: var(--line); }
 }
 @media (hover: hover) {
-  #dates button[aria-pressed=false]:hover, .card header button:hover, .entry:hover, .section-links button:not([aria-current]):hover { background: var(--background); }
+  #dates button[aria-pressed=false]:hover, .card header button:hover, .entry:hover { background: var(--background); }
   .primary:hover { background: #1663d7; }
 }
 
@@ -428,9 +420,10 @@ h2, h3 { font-weight: 600; }
 @media (min-width: 768px) and (max-width: 1023px) {
   body { grid-template-columns: 100px minmax(0,1fr); }
   .sidebar .brand { justify-content: center; }
-  .sidebar strong, .side-list { display: none; }
+  .sidebar strong { display: none; }
   .mini { padding-inline: 4px; }
   .main-nav > button, .sections-control { flex-direction: column; gap: 4px; padding: 10px 0; font-size: 13px; }
+  #new-task { padding: 6px 2px; font-size: 13px; }
   .card header { gap: 5px; }
   .daily header .symbol { display: none; }
 }
@@ -440,8 +433,7 @@ h2, h3 { font-weight: 600; }
   body { display: block; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
   .sidebar { background: transparent; padding: 14px 16px 0; border: 0; }
   .brand { margin: 0; }
-  .side-list, #actions, #planner-menu .desktop-label, #new-task span { display: none; }
-  #planner-menu .mobile-label { display: inline; }
+  #new-task span { display: none; }
   .main-nav {
     position: fixed; z-index: 4; inset: auto 0 0;
     display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 0;
@@ -454,9 +446,8 @@ h2, h3 { font-weight: 600; }
   }
   .menu-panel { top: auto; bottom: calc(100% + 6px); left: 10px; width: calc(100% - 20px); max-height: 65vh; max-height: 65dvh; }
   main { display: flex; flex-direction: column; padding: 14px 12px calc(var(--bar) + 22px); }
-  .page-head { margin: 0; }
   .quick-task > input { max-width: none; }
-  #new-task { position: absolute; top: calc(13px + env(safe-area-inset-top)); right: calc(16px + env(safe-area-inset-right)); width: 44px; padding: 0; font-size: 24px; }
+  #new-task { place-self: center; width: 44px; height: 44px; padding: 0; font-size: 24px; }
   #welcome { order: -1; margin-bottom: 10px; }
   .home #welcome { background: transparent; padding: 0 4px 12px; box-shadow: none; border-radius: 0; }
   .home #welcome svg { width: 80%; height: 75%; }
@@ -488,7 +479,7 @@ h2, h3 { font-weight: 600; }
   .toolbar { gap: 6px; }
   .group button { padding-inline: 8px; }
   #period, #calendar h2 { font-size: 20px; }
-  .side-heading button, button, .day-number { min-height: 44px; min-width: 44px; }
+  button, .day-number { min-height: 44px; min-width: 44px; }
   dialog {
     width: calc(100% - 12px);
     padding: 14px;

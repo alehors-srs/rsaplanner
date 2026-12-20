@@ -21,7 +21,6 @@ const mobile = matchMedia('(max-width: 767px)');
 let { view, mode } = initialNavigation();
 let snapshot = { sections: [], tasks: [] };
 let currentTask;
-let currentSection;
 let requestVersion = 0;
 let ready = false;
 let calendarDrag;
@@ -32,7 +31,7 @@ const taskDialog = $('task-dialog');
 const taskForm = $('task-form');
 const sectionDialog = $('section-dialog');
 const sectionForm = $('section-form');
-const sectionsMenu = $('sections-menu');
+const sectionsDialog = $('sections-dialog');
 const plannerMenu = $('planner-menu');
 const quickTaskForm = $('quick-task');
 const quickTitle = quickTaskForm.elements.title;
@@ -44,7 +43,7 @@ const repeatSelect = quickTaskForm.elements.repeat;
 repeatSelect.replaceChildren(...Array.from(taskForm.elements.repeat.options, option => option.cloneNode(true)));
 const quickStatus = $('quick-task-status');
 let quickStatusTimer;
-const disclosures = [sectionsMenu, plannerMenu, quickDate, quickSection, quickRepeat];
+const disclosures = [plannerMenu, quickDate, quickSection, quickRepeat];
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -230,7 +229,7 @@ function renderList() {
   }
   const search = view === 'all' ? $('search').value : '';
   $('toggle-search').toggleAttribute('data-selected', Boolean(search.trim()));
-  const sectionId = view === 'all' ? $('filter-section').value : view;
+  const sectionId = $('filter-section').value;
   const status = $('filter-status').value;
   const tasks = snapshot.tasks.filter(task =>
     (!sectionId || task.sectionId === sectionId) &&
@@ -504,28 +503,20 @@ function renderToday() {
 }
 
 function render() {
-  const section = sectionOf(view);
   $('today-label').textContent = fullDate.format(new Date());
-  $('heading').textContent = section?.name || (view === 'calendar' ? 'Календарь' : 'Задачи');
+  $('heading').textContent = view === 'calendar' ? 'Календарь' : 'Задачи';
   $('calendar').hidden = view !== 'calendar';
   const home = view === 'today';
   document.body.classList.toggle('home', home);
   $('dashboard').hidden = !home;
   $('task-tools').hidden = view !== 'all';
   $('list').hidden = home || view === 'calendar';
-  $('edit-section').hidden = !section;
   $('new-task').disabled = !ready;
   $('add-day').disabled = !ready;
   quickTaskForm.hidden = !ready;
-  function sectionLink(item) {
-    const node = button('', () => show(item.id));
-    node.dataset.view = item.id;
-    node.append(element('i', '', 'dot ' + item.color), document.createTextNode(item.name));
-    return node;
-  }
-  $('sections').replaceChildren(...snapshot.sections.map(sectionLink));
-  $('shortcuts').replaceChildren(...snapshot.sections.map(sectionLink));
-  syncNavigation(document.querySelectorAll('.sidebar [data-view], #sections-menu > summary'), view, section);
+  $('sections').replaceChildren(...snapshot.sections.map(section => element('li', section.name)));
+  $('sections-empty').hidden = snapshot.sections.length > 0;
+  syncNavigation(document.querySelectorAll('.main-nav [data-view]'), view);
   options($('filter-section'), 'Все разделы');
   renderQuickSectionChoices();
   updateQuickSection();
@@ -533,7 +524,6 @@ function render() {
 }
 
 function show(next) {
-  closeDisclosure(sectionsMenu, sectionsMenu.contains(document.activeElement));
   closeDisclosure(plannerMenu, plannerMenu.contains(document.activeElement));
   view = next;
   if (view === 'today') selected = dayKey();
@@ -641,14 +631,8 @@ function openTask(task, defaults = {}) {
   taskDialog.showModal();
 }
 
-function openSection(section) {
-  currentSection = section;
+function openSection() {
   sectionForm.reset();
-  $('section-heading').textContent = section ? 'Настройки раздела' : 'Новый раздел';
-  if (section) {
-    sectionForm.elements.name.value = section.name;
-    sectionForm.elements.color.value = section.color;
-  }
   sectionForm.querySelector('.error').textContent = '';
   sectionDialog.showModal();
 }
@@ -693,7 +677,7 @@ function renderQuickSectionChoices() {
 function updateQuickSection() {
   const section = quickTaskForm.elements.sectionId;
   if (!section.hasAttribute('data-chosen')) {
-    section.value = sectionOf(view)?.id || $('filter-section').value;
+    section.value = $('filter-section').value;
   }
   if (section.value && !sectionOf(section.value)) section.value = '';
   for (const choice of $('quick-section-list').children) {
@@ -886,7 +870,7 @@ $('delete-task').onclick = () => {
 sectionForm.onsubmit = event => {
   event.preventDefault();
   const data = Object.fromEntries(new FormData(sectionForm));
-  submit(sectionForm, () => currentSection ? api('sections/' + currentSection.id, 'PUT', data) : api('sections', 'POST', data));
+  submit(sectionForm, () => api('sections', 'POST', data));
 };
 
 for (const dialog of [taskDialog, sectionDialog]) {
@@ -913,12 +897,16 @@ $('forward').onclick = () => move(1);
 $('mini-title').onclick = () => show('calendar');
 $('day-add').onclick = () => openTask(null, { kind: 'task', planned: selected });
 $('event-add').onclick = () => openTask(null, { kind: 'event', planned: selected });
-$('side-add').onclick = () => openSection();
-$('actions').onclick = () => {
-  plannerMenu.open = true;
-  plannerMenu.querySelector('summary').focus();
-};
+const newTask = $('new-task');
+const nav = document.querySelector('.main-nav');
+function positionNewTask() {
+  const focused = document.activeElement === newTask;
+  nav.insertBefore(newTask, nav.querySelector(mobile.matches ? '[data-view="calendar"]' : '[data-view="today"]'));
+  if (focused) newTask.focus({ preventScroll: true });
+}
+positionNewTask();
 mobile.addEventListener('change', () => {
+  positionNewTask();
   if (ready && view === 'today') renderToday();
 });
 $('filter-section').oninput = () => {
@@ -926,33 +914,44 @@ $('filter-section').oninput = () => {
   updateQuickSection();
 };
 const entryMenu = $('entry-menu');
-for (const trigger of [$('new-task'), $('add-day')]) {
+let entryTrigger;
+function positionEntryMenu() {
+  if (!entryMenu.matches(':popover-open')) return;
+  const bottomBar = mobile.matches && entryTrigger === newTask;
+  const rect = (bottomBar ? nav : entryTrigger).getBoundingClientRect();
+  const { width, height } = entryMenu.getBoundingClientRect();
+  const left = bottomBar ? (innerWidth - width) / 2 :
+    entryTrigger === newTask ? rect.left : rect.right - width;
+  const limit = mobile.matches ? nav.getBoundingClientRect().top : innerHeight;
+  const above = bottomBar || (rect.bottom + height + 13 > limit && rect.top > height + 13);
+  const top = above ? rect.top - height - 5 : rect.bottom + 5;
+  entryMenu.style.left = Math.max(8, Math.min(left, innerWidth - width - 8)) + 'px';
+  entryMenu.style.top = Math.max(8, Math.min(top, limit - height - 5)) + 'px';
+}
+for (const trigger of [newTask, $('add-day')]) {
   trigger.onclick = () => {
-    const rect = trigger.getBoundingClientRect();
-    entryMenu.style.right = Math.max(8, innerWidth - rect.right) + 'px';
-    const above = innerHeight - rect.bottom < 120 && rect.top > 120;
-    entryMenu.style.top = above ? 'auto' : rect.bottom + 5 + 'px';
-    entryMenu.style.bottom = above ? innerHeight - rect.top + 5 + 'px' : 'auto';
+    entryTrigger = trigger;
+    closeDisclosure(plannerMenu);
+    requestAnimationFrame(positionEntryMenu);
   };
 }
+window.addEventListener('resize', positionEntryMenu);
 for (const choice of entryMenu.querySelectorAll('button')) {
   choice.onclick = () => {
     entryMenu.hidePopover();
     openTask(null, {
       kind: choice.value,
-      planned: view === 'calendar' || view === 'today' ? selected : '',
-      sectionId: sectionOf(view)?.id
+      planned: view === 'calendar' || view === 'today' ? selected : ''
     });
   };
 }
-$('new-section').onclick = () => {
-  closeDisclosure(sectionsMenu, true);
-  openSection();
+$('open-sections').onclick = () => {
+  closeDisclosure(plannerMenu, true);
+  sectionsDialog.showModal();
 };
-$('edit-section').onclick = () => {
-  closeDisclosure(sectionsMenu, true);
-  openSection(sectionOf(view));
-};
+sectionsDialog.querySelector('[data-close]').onclick = () => sectionsDialog.close();
+sectionsDialog.onclose = () => plannerMenu.querySelector('summary').focus();
+$('new-section').onclick = openSection;
 $('add-step').onclick = () => addStep()?.focus();
 $('prev').onclick = () => move(-1);
 $('next').onclick = () => move(1);
