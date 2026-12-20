@@ -491,7 +491,7 @@ function renderToday() {
   } else summary.append(element('p', 'Нет задач на этот день', 'empty'));
 
   $('late').hidden = !data.overdue.length;
-  $('late').querySelector('h2').textContent = 'Просроченные задачи · ' + data.overdue.length;
+  $('late-score').textContent = '0 из ' + data.overdue.length;
   $('move-today').onclick = () => confirmMove(data.overdue);
   for (const [id, items, empty] of [
     ['overdue', data.overdue],
