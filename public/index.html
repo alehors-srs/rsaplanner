@@ -16,7 +16,10 @@
   <aside class="sidebar">
     <div class="brand"><img src="/rsa.png" width="42" height="42" alt=""><strong>rsaplanner</strong></div>
     <nav class="main-nav" aria-label="Основное">
-      <button id="new-task" popovertarget="entry-menu" class="primary" disabled aria-label="Новая запись">＋<span> Новая запись</span></button>
+      <button id="new-task" popovertarget="entry-menu" class="primary" disabled aria-label="Новая запись">
+        <svg class="symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12H21M12 3V21"/></svg>
+        <span>Новая запись</span>
+      </button>
       <button data-view="today" aria-current="page"><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10 12 3 21 10V21H15V14H9V21H3Z"/></svg>Сегодня</button>
       <button data-view="all"><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12M7.5 12 10.5 15 16.5 9"/></svg>Задачи</button>
       <button data-view="calendar"><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6Q3 4 5 4H19Q21 4 21 6V19Q21 21 19 21H5Q3 21 3 19ZM3 10H21M8 2V6M16 2V6M12 13V18M9.5 15.5H14.5"/></svg>Календарь</button>
