@@ -57,7 +57,12 @@ textarea { resize: vertical; }
 small { color: var(--muted); display: block; }
 .main-nav { display: flex; flex-direction: column; gap: 4px; position: relative; font-size: var(--text-size); }
 .section-list { padding: 0; list-style: none; overflow-wrap: anywhere; }
-.section-list li { padding-block: 5px; }
+.section-list li { display: flex; align-items: center; gap: 5px; padding-block: 5px; }
+.section-list .dot { margin-right: 3px; }
+.section-list span { flex: 1; min-width: 0; }
+.section-list button { display: grid; place-items: center; padding: 0; }
+.section-list .symbol { width: 20px; height: 20px; }
+#delete-section-heading { overflow-wrap: anywhere; }
 .sidebar [aria-current=page], [data-mode][aria-pressed=true] { background: var(--active); color: var(--accent); }
 .icon-control {
   display: grid;

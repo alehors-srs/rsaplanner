@@ -187,6 +187,35 @@ for (const useWorker of [false, true]) {
     assert.equal((await call('/api/sections', 'POST', { name: 'Работа', color: 'blue' }, otherOrigin)).status, 403);
   });
 
+  test(runtime + ' renames and deletes sections without losing entries or steps', async t => {
+    const { call } = await fixture(t, useWorker).browser();
+    const state = async () => (await call('/api/state')).json();
+    for (const name of ['Работа', 'Дом']) {
+      assert.equal((await call('/api/sections', 'POST', { name, color: 'blue' })).status, 201);
+    }
+    const { sections } = await state();
+    const sectionId = sections.find(s => s.name === 'Работа').id;
+    const other = sections.find(s => s.id !== sectionId);
+    const path = '/api/sections/' + sectionId;
+    for (const entry of [{ ...task, sectionId }, { ...task, kind: 'event', sectionId }, { ...task, sectionId: other.id }]) {
+      assert.equal((await call('/api/tasks', 'POST', entry)).status, 201);
+    }
+    const renamed = { name: 'Проекты', color: 'green' };
+    assert.equal((await call(path, 'PUT', renamed)).status, 200);
+    const before = await state();
+    assert.deepEqual(before.sections.find(s => s.id === sectionId), { ...renamed, id: sectionId });
+    assert.equal((await call(path, 'DELETE', {})).status, 200);
+    const after = await state();
+    assert.deepEqual(after.sections, [other]);
+    assert.equal(after.tasks.length, 3);
+    for (const entry of before.tasks) {
+      const expected = entry.sectionId === sectionId
+        ? { ...entry, sectionId: null, revision: entry.revision + 1 } : entry;
+      assert.deepEqual(after.tasks.find(row => row.id === entry.id), expected);
+    }
+    assert.equal((await call(path, 'DELETE', {})).status, 404);
+  });
+
   test(runtime + ' persists sections, tasks, events and detects stale edits', async t => {
     const { call } = await fixture(t, useWorker).browser();
     assert.equal((await call('/api/sections', 'POST', { name: 'Работа', color: 'blue' })).status, 201);

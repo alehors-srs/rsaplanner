@@ -66,6 +66,13 @@ export function createStore(db) {
       if (id) return db.run('UPDATE sections SET name = ?, color = ? WHERE id = ?', name, color, id);
       return db.run('INSERT INTO sections VALUES (?, ?, ?)', crypto.randomUUID(), name, color);
     },
+    async deleteSection(id) {
+      const [, deleted] = await db.batch([
+        ['UPDATE tasks SET section_id = NULL, revision = revision + 1 WHERE section_id = ?', id],
+        ['DELETE FROM sections WHERE id = ?', id]
+      ]);
+      return deleted;
+    },
     async saveTask(id, revision, sectionId, task, completedOn) {
       if (!id) {
         const newId = crypto.randomUUID();

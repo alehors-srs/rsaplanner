@@ -249,10 +249,12 @@ export function createApp({ store, secret, assets }) {
       if (!match) return json({ error: 'Страница не найдена.' }, 404);
       const [, collection, id] = match;
       const write = (!id && method === 'POST') || (id && method === 'PUT');
-      const remove = collection === 'tasks' && id && method === 'DELETE';
+      const remove = id && method === 'DELETE';
       if (!write && !remove) return json({ error: 'Метод недоступен.' }, 405);
       const body = await readBody(request, url);
-      if (collection === 'sections') {
+      if (collection === 'sections' && remove) {
+        if (!await store.deleteSection(id)) fail(404, 'Раздел не найден.');
+      } else if (collection === 'sections') {
         const name = field(body.name, 48, true);
         if (!['blue', 'green', 'violet', 'orange', 'pink'].includes(body.color)) fail(400, 'Выберите цвет.');
         if (!await store.saveSection(id, { name, color: body.color })) fail(404, 'Раздел не найден.');
