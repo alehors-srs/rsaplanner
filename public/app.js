@@ -31,7 +31,12 @@ const taskDialog = $('task-dialog');
 const taskForm = $('task-form');
 const sectionDialog = $('section-dialog');
 const sectionForm = $('section-form');
+const sectionColors = new Map(Array.from(sectionForm.elements.color.options, option => [option.value, option.text]));
 const sectionsDialog = $('sections-dialog');
+const deleteSectionDialog = $('delete-section-dialog');
+const deleteSectionForm = $('delete-section-form');
+const editSections = $('edit-sections');
+let editingSections = false;
 const plannerMenu = $('planner-menu');
 const quickTaskForm = $('quick-task');
 const quickTitle = quickTaskForm.elements.title;
@@ -514,8 +519,7 @@ function render() {
   $('new-task').disabled = !ready;
   $('add-day').disabled = !ready;
   quickTaskForm.hidden = !ready;
-  $('sections').replaceChildren(...snapshot.sections.map(section => element('li', section.name)));
-  $('sections-empty').hidden = snapshot.sections.length > 0;
+  renderSections();
   syncNavigation(document.querySelectorAll('.main-nav [data-view]'), view);
   options($('filter-section'), 'Все разделы');
   renderQuickSectionChoices();
@@ -631,8 +635,49 @@ function openTask(task, defaults = {}) {
   taskDialog.showModal();
 }
 
-function openSection() {
+function renderSections() {
+  const empty = snapshot.sections.length === 0;
+  if (empty) editingSections = false;
+  editSections.hidden = empty;
+  editSections.textContent = editingSections ? 'Готово' : 'Редактировать';
+  $('new-section').hidden = editingSections;
+  $('sections-empty').hidden = !empty;
+  const focused = document.activeElement;
+  const restoreFocus = $('sections').contains(focused);
+  $('sections').replaceChildren(...snapshot.sections.map(section => {
+    const row = element('li');
+    const dot = element('i', '', 'dot ' + section.color);
+    dot.setAttribute('role', 'img');
+    dot.setAttribute('aria-label', sectionColors.get(section.color) || 'Цвет раздела');
+    row.append(dot, element('span', section.name));
+    if (editingSections) {
+      const actions = $('section-actions').content.cloneNode(true);
+      const edit = actions.querySelector('.edit-section');
+      const remove = actions.querySelector('.delete-section');
+      edit.setAttribute('aria-label', 'Изменить раздел «' + section.name + '»');
+      remove.setAttribute('aria-label', 'Удалить раздел «' + section.name + '»');
+      edit.onclick = () => openSection(section);
+      remove.onclick = () => {
+        deleteSectionForm.dataset.id = section.id;
+        $('delete-section-heading').textContent = 'Удалить раздел «' + section.name + '»?';
+        deleteSectionForm.querySelector('.error').textContent = '';
+        deleteSectionDialog.showModal();
+      };
+      row.append(actions);
+    }
+    return row;
+  }));
+  if (restoreFocus) (empty ? $('new-section') : editSections).focus();
+}
+
+function openSection(section) {
   sectionForm.reset();
+  sectionForm.dataset.id = section?.id || '';
+  $('section-heading').textContent = section ? 'Изменить раздел' : 'Новый раздел';
+  if (section) {
+    sectionForm.elements.name.value = section.name;
+    sectionForm.elements.color.value = section.color;
+  }
   sectionForm.querySelector('.error').textContent = '';
   sectionDialog.showModal();
 }
@@ -870,10 +915,15 @@ $('delete-task').onclick = () => {
 sectionForm.onsubmit = event => {
   event.preventDefault();
   const data = Object.fromEntries(new FormData(sectionForm));
-  submit(sectionForm, () => api('sections', 'POST', data));
+  const id = sectionForm.dataset.id;
+  submit(sectionForm, () => id ? api('sections/' + id, 'PUT', data) : api('sections', 'POST', data));
+};
+deleteSectionForm.onsubmit = event => {
+  event.preventDefault();
+  submit(deleteSectionForm, () => api('sections/' + deleteSectionForm.dataset.id, 'DELETE', {}));
 };
 
-for (const dialog of [taskDialog, sectionDialog]) {
+for (const dialog of [taskDialog, sectionDialog, deleteSectionDialog]) {
   dialog.querySelector('[data-close]').onclick = () => dialog.close();
   dialog.addEventListener('cancel', event => {
     if (dialog.querySelector('form').dataset.busy) event.preventDefault();
@@ -947,11 +997,17 @@ for (const choice of entryMenu.querySelectorAll('button')) {
 }
 $('open-sections').onclick = () => {
   closeDisclosure(plannerMenu, true);
+  editingSections = false;
+  renderSections();
   sectionsDialog.showModal();
 };
 sectionsDialog.querySelector('[data-close]').onclick = () => sectionsDialog.close();
 sectionsDialog.onclose = () => plannerMenu.querySelector('summary').focus();
-$('new-section').onclick = openSection;
+editSections.onclick = () => {
+  editingSections = !editingSections;
+  renderSections();
+};
+$('new-section').onclick = () => openSection();
 $('add-step').onclick = () => addStep()?.focus();
 $('prev').onclick = () => move(-1);
 $('next').onclick = () => move(1);
