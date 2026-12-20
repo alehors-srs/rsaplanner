@@ -352,7 +352,7 @@ h2, h3 { font-weight: 600; }
 .day-tasks { display: flex; flex-direction: column; gap: inherit; min-width: 0; }
 .daily { flex: 1; }
 .late { container-type: inline-size; }
-#late header .symbol, #late h2 { color: #a22a3a; }
+#late h2 { color: #a22a3a; }
 #move-today { display: grid; place-items: center; flex: none; }
 @container (max-width: 390px) {
   #late header { gap: 4px; }
