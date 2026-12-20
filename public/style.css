@@ -351,9 +351,13 @@ h2, h3 { font-weight: 600; }
 /* Selected day */
 #dashboard { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 18px; align-items: stretch; }
 .mini, .progress { grid-column: span 5; }
-.daily, .events { grid-column: span 7; }
-.late { grid-column: 1 / -1; }
-.late summary { color: #a22a3a; cursor: pointer; min-height: 44px; line-height: 44px; }
+.day-tasks, .events { grid-column: span 7; }
+.day-tasks { display: flex; flex-direction: column; gap: inherit; min-width: 0; }
+.daily { flex: 1; }
+.late header { flex-wrap: wrap; padding-block: 4px; }
+#move-today { margin-left: auto; font-size: 14px; }
+#move-dialog { padding: 20px; max-width: 420px; }
+#move-dialog h2 { margin-bottom: 20px; }
 .card header { display: flex; align-items: center; gap: 10px; min-height: 50px; border-bottom: 1px solid var(--line); margin-bottom: 6px; }
 .card h2 { font-size: clamp(18px, 1.5vw, 23px); line-height: 1.2; margin-right: auto; }
 .card header span { color: var(--muted); white-space: nowrap; }
@@ -371,8 +375,8 @@ h2, h3 { font-weight: 600; }
 .markers { display: flex; justify-content: center; height: 8px; gap: 3px; }
 .markers i { width: 5px; height: 5px; margin: 0; }
 [aria-pressed=true] .markers i { background: white; }
-#daily .entry-row, #daily .entry, #timeline .entry-row, #timeline .entry { border: 0; box-shadow: none; margin: 0; border-radius: 0; }
-#daily .entry-row + .entry-row, #timeline .entry-row + .entry-row { border-top: 1px solid var(--line); }
+:is(#daily, #overdue) .entry-row, :is(#daily, #overdue) .entry, #timeline .entry-row, #timeline .entry { border: 0; box-shadow: none; margin: 0; border-radius: 0; }
+:is(#daily, #overdue) .entry-row + .entry-row, #timeline .entry-row + .entry-row { border-top: 1px solid var(--line); }
 #dashboard .entry { flex-wrap: wrap; padding: 9px 0; min-height: 48px; font-weight: 400; }
 .entry-title { overflow-wrap: anywhere; min-width: 0; }
 #dashboard .entry-content {
@@ -414,7 +418,7 @@ h2, h3 { font-weight: 600; }
   main { padding-inline: 14px; }
   .card { padding: 12px; }
   #dashboard { gap: 12px; }
-  .mini, .daily, .progress, .events { grid-column: span 6; }
+  .mini, .day-tasks, .progress, .events { grid-column: span 6; }
 }
 @media (min-width: 768px) and (max-width: 1023px) {
   body { grid-template-columns: 100px minmax(0,1fr); }
@@ -455,17 +459,17 @@ h2, h3 { font-weight: 600; }
   #today-label { font-size: 16px; }
   #dashboard { gap: 12px; }
   #list, #calendar, .card { padding: 10px 12px; }
-  .card { grid-column: 1 / -1; }
+  .day-tasks, .card { grid-column: 1 / -1; }
   .card header { gap: 6px; min-height: 44px; }
   .card header span { font-size: 14px; }
-  #daily .entry-row, #timeline .entry-row { margin-inline-start: -8px; }
+  :is(#daily, #overdue) .entry-row, #timeline .entry-row { margin-inline-start: -8px; }
   .card h2 { font-size: 18px; }
   .mini header { gap: 0; }
   .mini .link { display: block; margin-left: 6px; }
   .mini, #calendar { padding-inline: clamp(0px, (100vw - 332px)/2, 12px); }
   #dates button { padding: 3px 0; width: min(100%,54px); }
   #dates [aria-pressed=true] small { color: white; }
-  #daily .entry-row { grid-template-columns: 44px minmax(0,1fr); }
+  :is(#daily, #overdue) .entry-row { grid-template-columns: 44px minmax(0,1fr); }
   #dashboard .entry { gap: 6px; padding-block: 10px; }
   #dashboard .entry-content { flex-basis: 110px; }
   .tag { font-size: 13px; }

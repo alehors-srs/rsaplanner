@@ -68,3 +68,15 @@ test('local greeting covers all four parts of the day', () => {
   assert.deepEqual([0, 5, 12, 18, 23].map(greeting),
     ['Доброй ночи, RSA!', 'Доброе утро, RSA!', 'Добрый день, RSA!', 'Добрый вечер, RSA!', 'Доброй ночи, RSA!']);
 });
+
+test('overdue contains only open tasks planned before the local day', () => {
+  const past = { ...task, planned: '2026-12-17', done: false };
+  assert.deepEqual(day([
+    past, { ...past, id: 'done', done: true },
+    { ...past, id: 'undated', planned: '' },
+    { ...past, id: 'today', planned: today },
+    { ...past, id: 'future', planned: tomorrow },
+    { ...past, id: 'meeting', kind: 'event', time: '09:00' },
+    { ...past, id: 'event', kind: 'event' }
+  ]).overdue, [past]);
+});
