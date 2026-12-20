@@ -143,12 +143,12 @@ function entry(task, { taskList = false, compact = false } = {}) {
       section?.name
     ].filter(Boolean).join(' · ');
     const hint = element('small', dateInfo);
-    if (isListTask && task.repeat) {
+    if (task.repeat) {
       const icon = quickRepeat.querySelector('svg').cloneNode(true);
       icon.classList.add('entry-repeat');
       icon.removeAttribute('aria-hidden');
       icon.setAttribute('role', 'img');
-      icon.setAttribute('aria-label', 'Повторяемая задача');
+      icon.setAttribute('aria-label', 'Повторяемая запись');
       hint.append(' ·\u00a0', icon);
     }
     if (progress) hint.append(' · ', progress);
