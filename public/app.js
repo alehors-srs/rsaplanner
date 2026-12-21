@@ -411,6 +411,18 @@ function makeCalendarDropTarget(cell, planned) {
   });
 }
 
+function weekLabel(start, compact = false) {
+  // ISO weeks belong to the year of their Thursday. Compare dates without DST offsets.
+  const thursday = shift(start, 3);
+  const year = thursday.getFullYear();
+  const elapsed = Date.UTC(year, thursday.getMonth(), thursday.getDate()) - Date.UTC(year, 0, 1);
+  const number = 1 + Math.floor(elapsed / 604800000);
+  const label = element('span', String(number), 'week-number');
+  label.title = 'Неделя ' + number;
+  if (compact) label.prepend(element('small', '№'));
+  return label;
+}
+
 function renderCalendar() {
   const date = localDate(selected);
   const start = mode === 'month' ? monday(new Date(date.getFullYear(), date.getMonth(), 1, 12)) : monday(date);
@@ -431,9 +443,11 @@ function renderCalendar() {
   grid.dataset.mode = mode;
   grid.replaceChildren();
   if (mode !== 'day') {
+    grid.append(element('div', '№', 'weekday'));
     for (const day of ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']) grid.append(element('div', day, 'weekday'));
     for (let index = 0; index < days; index++) {
       const cellDate = shift(start, index);
+      if (index % 7 === 0) grid.append(weekLabel(cellDate));
       const key = dayKey(cellDate);
       const records = byDate.get(key) || [];
       const cell = element('div', '', 'day');
@@ -488,10 +502,11 @@ function renderMini(markers, date, today) {
   $('mini-title').textContent = week
     ? (today === selected ? 'Сегодня' : shortDate.format(date)) : monthName.format(date);
   const days = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
-  if (!week) for (const day of days) dates.append(element('span', day));
+  if (!week) for (const day of ['№', ...days]) dates.append(element('span', day));
   for (let i = 0; i < (week ? 7 : 42); i++) {
     const current = shift(start, i);
     if (i >= 35 && i % 7 === 0 && current.getMonth() !== date.getMonth()) break;
+    if (i % 7 === 0) dates.append(weekLabel(current, week));
     const key = dayKey(current);
     const pick = button('', () => {
       selected = key;
