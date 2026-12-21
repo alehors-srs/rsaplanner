@@ -1061,19 +1061,21 @@ let entryTrigger;
 function positionEntryMenu() {
   if (!entryMenu.matches(':popover-open')) return;
   const bottomBar = mobile.matches && entryTrigger === newTask;
+  const sidebar = !mobile.matches && entryTrigger === newTask;
   const rect = (bottomBar ? nav : entryTrigger).getBoundingClientRect();
   const { width, height } = entryMenu.getBoundingClientRect();
   const left = bottomBar ? (innerWidth - width) / 2 :
-    entryTrigger === newTask ? rect.left : rect.right - width;
+    sidebar ? rect.right + 8 : rect.right - width;
   const limit = mobile.matches ? nav.getBoundingClientRect().top : innerHeight;
   const above = bottomBar || (rect.bottom + height + 13 > limit && rect.top > height + 13);
-  const top = above ? rect.top - height - 5 : rect.bottom + 5;
+  const top = sidebar ? rect.top : above ? rect.top - height - 5 : rect.bottom + 5;
   entryMenu.style.left = Math.max(8, Math.min(left, innerWidth - width - 8)) + 'px';
   entryMenu.style.top = Math.max(8, Math.min(top, limit - height - 5)) + 'px';
 }
 for (const trigger of [newTask, $('add-day')]) {
   trigger.onclick = () => {
     entryTrigger = trigger;
+    entryMenu.classList.toggle('from-nav', trigger === newTask);
     closeDisclosure(plannerMenu);
     requestAnimationFrame(positionEntryMenu);
   };

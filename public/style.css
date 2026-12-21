@@ -243,11 +243,19 @@ form { gap: 12px; }
 .fields.triple { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .fields select { cursor: pointer; }
 #entry-menu {
-  position: fixed; inset: auto; margin: 0; padding: 5px; max-width: calc(100vw - 16px);
+  position: fixed; inset: auto; margin: 0; padding: 5px; width: max-content; max-width: calc(100vw - 16px);
   border: 1px solid var(--line); border-radius: 12px;
   color: inherit; box-shadow: 0 6px 24px #151b3726;
 }
-#entry-menu button { display: block; width: 100%; text-align: left; min-height: 44px; border: 0; }
+#entry-menu button {
+  display: flex; align-items: center; gap: .5em; width: 100%; text-align: left;
+  min-height: 44px; border: 0;
+}
+#entry-menu svg {
+  flex: none; width: 1.15em; height: 1.15em; fill: none; stroke: #256de1;
+  stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+#entry-menu [value="event"] svg { stroke: #7b48cb; }
 #entry-menu button:hover, #entry-menu button:focus-visible { background: var(--active); }
 @media (max-width: 520px) {
   .fields.triple { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -439,6 +447,8 @@ h2, h3 { font-weight: 600; }
   .sidebar { background: transparent; padding: 14px 16px 0; border: 0; }
   .brand { margin: 0; }
   #new-task span { display: none; }
+  #entry-menu.from-nav { padding: 8px; border-radius: 18px; max-height: calc(100dvh - var(--bar) - 13px); }
+  #entry-menu.from-nav button { min-height: 66px; font-size: 24px; }
   .main-nav {
     position: fixed; z-index: 4; inset: auto 0 0;
     display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 0;

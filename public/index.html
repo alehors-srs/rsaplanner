@@ -168,8 +168,20 @@
     </section>
   </main>
   <div id="entry-menu" popover>
-    <button type="button" value="task">Задача</button>
-    <button type="button" value="event">Встреча или событие</button>
+    <button type="button" value="task">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="3" y="3" width="18" height="18" rx="4"/>
+        <path d="m7 12 3 3 7-7"/>
+      </svg>
+      Задача
+    </button>
+    <button type="button" value="event">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="3" y="5" width="18" height="16" rx="3"/>
+        <path d="M8 3v4m8-4v4M3 10h18"/>
+      </svg>
+      Встреча или событие
+    </button>
   </div>
 
   <dialog id="move-dialog" aria-labelledby="move-question">
