@@ -446,9 +446,10 @@ h2, h3 { font-weight: 600; }
   body { display: block; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
   .sidebar { background: transparent; padding: 14px 16px 0; border: 0; }
   .brand { margin: 0; }
+  #new-task { width: 56px; height: 56px; justify-self: center; border-radius: 50%; }
   #new-task span { display: none; }
-  #entry-menu.from-nav { padding: 5.75px; border-radius: 13.8px; max-height: calc(100dvh - var(--bar) - 13px); }
-  #entry-menu.from-nav button { min-height: 50.6px; font-size: calc(var(--text-size) * 1.15); }
+  #entry-menu.from-nav { max-height: calc(100dvh - var(--bar) - 13px); }
+  #entry-menu.from-nav button { min-height: 48px; font-size: 18px; }
   .main-nav {
     position: fixed; z-index: 4; inset: auto 0 0;
     display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 0;
