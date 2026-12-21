@@ -245,6 +245,14 @@ export function createApp({ store, secret, assets }) {
         }
         return json(data);
       }
+      const priority = /^\/api\/tasks\/([a-f0-9-]{36})\/priority$/.exec(pathname);
+      if (priority) {
+        if (method !== 'PUT') return json({ error: 'Метод недоступен.' }, 405);
+        const body = await readBody(request, url);
+        const saved = await store.setPriority(priority[1], revision(body.revision), boolean(body.priority));
+        if (!saved) fail(409, 'Задача изменилась или удалена. Проверьте список и повторите действие.');
+        return json({ ok: true, ...saved });
+      }
       const match = /^\/api\/(tasks|sections)(?:\/([a-f0-9-]{36}))?$/.exec(pathname);
       if (!match) return json({ error: 'Страница не найдена.' }, 404);
       const [, collection, id] = match;
