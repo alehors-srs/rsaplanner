@@ -136,6 +136,7 @@ function priorityStar() {
 }
 
 async function togglePriority(task, control) {
+  control.blur();
   if (pendingPriority.has(task.id) || pendingDone.has(task.id) || calendarSaving) return;
   const priority = !hasPriority(task);
   pendingPriority.add(task.id);
@@ -157,9 +158,7 @@ async function togglePriority(task, control) {
     return;
   }
   pendingPriority.delete(task.id);
-  const focused = document.activeElement === control;
   renderTaskView();
-  if (focused) document.querySelector('[data-priority-id="' + task.id + '"]:not([hidden] *)')?.focus();
 }
 
 function entry(task, { taskList = false, compact = false } = {}) {
@@ -180,6 +179,15 @@ function entry(task, { taskList = false, compact = false } = {}) {
   }
   item.disabled = saving;
   const title = element('strong', task.title, 'entry-title');
+  let star;
+  if (isListTask) {
+    star = button('', () => togglePriority(task, star), 'priority-toggle');
+    star.setAttribute('aria-label', 'Приоритет задачи «' + task.title + '»');
+    star.setAttribute('aria-pressed', String(hasPriority(task)));
+    star.disabled = saving || pendingPriority.has(task.id);
+    star.append(priorityStar());
+  }
+  let main = item;
   if (compact) {
     const event = task.kind === 'event';
     if (event) item.append(element('i', '', 'dot ' + (section?.color || '')));
@@ -208,37 +216,36 @@ function entry(task, { taskList = false, compact = false } = {}) {
       hint.append(' ·\u00a0', icon);
     }
     if (progress) hint.append(' · ', progress);
+    const dot = element('i', '', 'dot ' + (section?.color || ''));
     const text = element('span');
-    text.append(title, hint);
-    item.append(element('i', '', 'dot ' + (section?.color || '')), text);
+    if (star) {
+      main = element('div', '', 'task-details');
+      const heading = element('span', '', 'task-heading-line');
+      item.append(title);
+      item.setAttribute('aria-description', hint.textContent);
+      heading.append(item, star);
+      text.append(heading, hint);
+    } else {
+      text.append(title, hint);
+    }
+    main.append(dot, text);
   }
-  if (!taskList && !saving) makeCalendarDraggable(item, task);
-  if (!taskList && task.kind !== 'task') return item;
+  if (!taskList) {
+    if (!saving) makeCalendarDraggable(item, task);
+    return item;
+  }
   const row = element('div', '', 'entry-row');
-  if (taskList) {
-    const label = element('label', '', 'entry-complete');
-    const checkbox = element('input');
-    checkbox.type = 'checkbox';
-    checkbox.disabled = saving;
-    checkbox.checked = done;
-    const action = done ? 'Вернуть в работу' : task.kind === 'event' ? 'Завершить событие' : 'Завершить задачу';
-    checkbox.setAttribute('aria-label', action + ': ' + task.title);
-    checkbox.onchange = () => setTaskDone(task, checkbox.checked);
-    label.append(checkbox);
-    row.append(label);
-  } else {
-    row.classList.add('agenda-row');
-  }
-  row.append(item);
-  if (task.kind === 'task') {
-    const star = button('', () => togglePriority(task, star), 'priority-toggle');
-    star.dataset.priorityId = task.id;
-    star.setAttribute('aria-label', 'Приоритет задачи «' + task.title + '»');
-    star.setAttribute('aria-pressed', String(hasPriority(task)));
-    star.disabled = saving || pendingPriority.has(task.id);
-    star.append(priorityStar());
-    row.append(star);
-  }
+  const label = element('label', '', 'entry-complete');
+  const checkbox = element('input');
+  checkbox.type = 'checkbox';
+  checkbox.disabled = saving;
+  checkbox.checked = done;
+  const action = done ? 'Вернуть в работу' : task.kind === 'event' ? 'Завершить событие' : 'Завершить задачу';
+  checkbox.setAttribute('aria-label', action + ': ' + task.title);
+  checkbox.onchange = () => setTaskDone(task, checkbox.checked);
+  label.append(checkbox);
+  row.append(label, main);
+  if (compact && star) row.append(star);
   return row;
 }
 
@@ -453,18 +460,13 @@ function renderCalendar() {
           () => openTask(task),
           'chip ' + (section?.color || '') + (done ? ' done' : '')
         );
-        if (hasPriority(task)) chip.prepend(priorityStar());
         chip.title = label;
         chip.disabled = saving;
         if (!saving) makeCalendarDraggable(chip, task);
         cell.append(chip);
       }
       if (records.length > 2) cell.append(element('small', 'Ещё ' + (records.length - 2), 'more'));
-      if (records.length) {
-        const count = element('span', String(records.length), 'day-count');
-        if (hasPriority(records[0])) count.prepend(priorityStar());
-        cell.append(count);
-      }
+      if (records.length) cell.append(element('span', String(records.length), 'day-count'));
       grid.append(cell);
     }
   }
