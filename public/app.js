@@ -726,128 +726,6 @@ desktopPanel.addEventListener('change', () => {
   taskDialog.showModal();
 });
 
-// Temporary, opt-in trace. Keep only event names and counters in this dialog.
-const diagnostics = $('tap-diagnostics');
-const report = $('tap-report');
-let trace;
-diagnostics.checked = false;
-diagnostics.onchange = () => {
-  stopTrace();
-  if (diagnostics.checked && taskDialog.open) startTrace();
-};
-
-function stopTrace() {
-  trace?.stop();
-  trace = null;
-  report.hidden = true;
-  report.textContent = '';
-}
-
-function startTrace() {
-  if (!diagnostics.checked) return;
-  stopTrace();
-  const title = taskForm.elements.title;
-  const buttons = new Map([
-    [$('add-step'), 'Добавить'],
-    [taskDialog.querySelector('[data-close]'), 'Закрыть']
-  ]);
-  const attempts = new Map();
-  const controller = new AbortController();
-  const options = { capture: true, passive: true, signal: controller.signal };
-  const selected = () => title.selectionEnd - title.selectionStart;
-  let lastSelection = 0;
-  let lastTarget = '—';
-  let errors = 0;
-  let timer;
-
-  function render() {
-    const active = document.activeElement;
-    const focus = active === title ? 'название' : buttons.get(active) ||
-      (active.matches('.step input') ? 'подзадача' : 'другое');
-    const height = Math.round(window.visualViewport?.height ?? innerHeight);
-    // iOS does not expose keyboard visibility directly.
-    const keyboard = innerHeight - height > 120 ? 'вероятно открыта' : 'не обнаружена';
-    const lines = [
-      'Фокус — ' + focus + ' · экран ' + height + ' px',
-      'Клавиатура — ' + keyboard,
-      'Выделено ' + (active === title ? selected() : 0) + ' · последнее ' + lastSelection,
-      'Касание — ' + lastTarget + ' · ошибок JS ' + errors
-    ];
-    for (const [button, name] of buttons) {
-      const attempt = attempts.get(button);
-      const status = button.disabled ? 'заблокирована' : 'доступна';
-      lines.push(name + ' ×' + (attempt?.count ?? 0) + ' · ' + status +
-        ' · обработчик ' + (attempt?.handled ? '✓' : '—'));
-      lines.push(attempt?.events.join(' ') || 'Нет событий');
-    }
-    report.textContent = lines.join('\n');
-  }
-
-  // Avoid changing the DOM between touchstart and the browser's synthetic click.
-  function schedule() {
-    clearTimeout(timer);
-    timer = setTimeout(render, 350);
-  }
-
-  function record(event) {
-    if (!(event.target instanceof Element)) return;
-    const button = event.target.closest('button');
-    const type = event.type;
-    const start = type === 'pointerdown' || type === 'touchstart';
-    if (start) lastTarget = buttons.get(button) || (event.target === title ? 'название' : 'другое');
-    if (buttons.has(button)) {
-      let attempt = attempts.get(button);
-      // A touch normally emits both pointerdown and touchstart.
-      if (!attempt || (start && (attempt.events.includes(type) || attempt.ended)) ||
-          (type === 'click' && (event.detail === 0 || attempt.events.includes('click')))) {
-        attempt = { count: (attempt?.count ?? 0) + 1, events: [] };
-        attempts.set(button, attempt);
-      }
-      if (!attempt.events.includes(type)) attempt.events.push(type);
-      attempt.ended = !start;
-    }
-    schedule();
-  }
-
-  for (const type of ['pointerdown', 'touchstart', 'pointerup', 'touchend',
-    'pointercancel', 'touchcancel', 'click']) {
-    document.addEventListener(type, record, options);
-  }
-  function selectionChanged() {
-    if (selected()) lastSelection = selected();
-    schedule();
-  }
-  title.addEventListener('select', selectionChanged, options);
-  title.addEventListener('blur', selectionChanged, options);
-  document.addEventListener('selectionchange', () => {
-    if (document.activeElement === title) selectionChanged();
-  }, options);
-  taskDialog.addEventListener('focusin', schedule, options);
-  window.visualViewport?.addEventListener('resize', schedule, options);
-  window.addEventListener('error', event => {
-    if (event instanceof ErrorEvent) {
-      errors++;
-      schedule();
-    }
-  }, options);
-  trace = {
-    handled(button) {
-      const attempt = attempts.get(button);
-      if (attempt) attempt.handled = true;
-      schedule();
-    },
-    stop() {
-      controller.abort();
-      clearTimeout(timer);
-    }
-  };
-  render();
-  report.hidden = false;
-}
-taskDialog.addEventListener('close', () => {
-  if (!taskDialog.open) stopTrace();
-});
-
 function openTask(task, defaults = {}, panelEntry = null) {
   if (taskSession?.panel) {
     if (currentTask.id === task?.id || !canLeavePanel()) return;
@@ -877,7 +755,6 @@ function openTask(task, defaults = {}, panelEntry = null) {
   $('task-heading').textContent = isEvent ? 'Встреча или событие' : 'Задача';
   $('delete-task').hidden = !task;
   taskForm.querySelector('.error').textContent = '';
-  startTrace();
   if (!panelEntry) {
     taskDialog.showModal();
     return;
@@ -1199,8 +1076,7 @@ deleteSectionForm.onsubmit = event => {
 };
 
 for (const dialog of [taskDialog, sectionDialog, deleteSectionDialog]) {
-  dialog.querySelector('[data-close]').onclick = event => {
-    if (dialog === taskDialog) trace?.handled(event.currentTarget);
+  dialog.querySelector('[data-close]').onclick = () => {
     if (dialog !== taskDialog) dialog.close();
     else if (!taskSession?.panel || canLeavePanel()) closeTask(true);
   };
@@ -1289,10 +1165,7 @@ editSections.onclick = () => {
   renderSections();
 };
 $('new-section').onclick = () => openSection();
-$('add-step').onclick = event => {
-  trace?.handled(event.currentTarget);
-  addStep()?.focus();
-};
+$('add-step').onclick = () => addStep()?.focus();
 $('prev').onclick = () => move(-1);
 $('next').onclick = () => move(1);
 $('today').onclick = () => {

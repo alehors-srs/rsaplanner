@@ -253,18 +253,6 @@ h2 { font-size: calc(18px + var(--font-increase)); }
 #quick-task-status:empty { display: none; }
 dialog { border: 1px solid var(--line); border-radius: 16px; width: min(calc(100% - 20px), 620px); max-height: 90dvh; color: inherit; padding: 18px; }
 dialog::backdrop { background: #151b37a0; }
-#tap-report {
-  margin: 8px 0 0;
-  padding: 8px;
-  border-radius: 8px;
-  background: #17243b;
-  color: white;
-  font: 13px/1.4 system-ui, sans-serif;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  pointer-events: none;
-  user-select: none;
-}
 form, label { display: grid; gap: 5px; }
 form { gap: 12px; }
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
