@@ -984,8 +984,7 @@ function saveTask(closeOnSuccess) {
   submit(taskForm, async () => {
     const saved = task ? await api('tasks/' + task.id, 'PUT', data) : await api('tasks', 'POST', data);
     if (taskSession !== session) return;
-    // A user may have continued typing while the request was in flight.
-    if (!closeOnSuccess || (session.panel && submitted !== taskSnapshot())) {
+    if (!closeOnSuccess || session.panel) {
       session.initial = submitted;
       currentTask = { notes: '', deadline: '', ...data, id: saved.id, revision: saved.revision };
       $('delete-task').hidden = false;
