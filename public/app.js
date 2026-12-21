@@ -1,4 +1,3 @@
-import { bindTaskTaps } from './task-touch.js';
 import { dashboard, greeting, initialNavigation, matchesTitle, syncNavigation } from './today.js';
 
 const $ = id => document.getElementById(id);
@@ -33,7 +32,6 @@ const pendingPriority = new Set();
 const pendingDone = new Map();
 const taskDialog = $('task-dialog');
 const taskForm = $('task-form');
-bindTaskTaps(taskForm);
 const sectionDialog = $('section-dialog');
 const sectionForm = $('section-form');
 const sectionColors = new Map(Array.from(sectionForm.elements.color.options, option => [option.value, option.text]));
@@ -794,14 +792,9 @@ function startTrace() {
   function record(event) {
     if (!(event.target instanceof Element)) return;
     const button = event.target.closest('button');
-    const type = event.type === 'click' && !event.isTrusted ? 'click(JS)' : event.type;
+    const type = event.type;
     const start = type === 'pointerdown' || type === 'touchstart';
-    if (start) {
-      if (event.target.closest('.step-toggle')) lastTarget = 'флажок';
-      else if (button === $('delete-task')) lastTarget = 'удалить';
-      else if (button?.type === 'submit') lastTarget = 'сохранить';
-      else lastTarget = buttons.get(button) || (event.target === title ? 'название' : 'другое');
-    }
+    if (start) lastTarget = buttons.get(button) || (event.target === title ? 'название' : 'другое');
     if (buttons.has(button)) {
       let attempt = attempts.get(button);
       // A touch normally emits both pointerdown and touchstart.
