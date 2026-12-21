@@ -19,8 +19,9 @@ function nextOccurrence(task, base, anchorDay) {
     }
     return result.slice(0, 10);
   };
+  const { priority, ...series } = task;
   return {
-    ...task, planned: shiftDate(base), deadline: shiftDate(task.deadline), done: false,
+    ...series, planned: shiftDate(base), deadline: shiftDate(task.deadline), done: false,
     steps: task.steps.map(step => ({ ...step, planned: shiftDate(step.planned), done: false })),
     repeatAnchor: anchorDay
   };
@@ -73,6 +74,13 @@ export function createStore(db) {
       ]);
       return deleted;
     },
+    async setPriority(id, revision, priority) {
+      const changes = await db.run(`UPDATE tasks
+        SET data = json_set(data, '$.priority', json(?)), revision = revision + 1
+        WHERE id = ? AND revision = ? AND json_extract(data, '$.kind') = 'task'`,
+        JSON.stringify(priority), id, revision);
+      return changes ? { id, revision: revision + 1 } : null;
+    },
     async saveTask(id, revision, sectionId, task, completedOn) {
       if (!id) {
         const newId = crypto.randomUUID();
@@ -82,6 +90,7 @@ export function createStore(db) {
       const [row] = await db.all('SELECT data FROM tasks WHERE id = ? AND revision = ?', id, revision);
       if (!row) return 0;
       const previous = JSON.parse(row.data);
+      if (task.kind === 'task' && previous.kind === 'task' && previous.priority === true) task.priority = true;
       if (previous.repeat === task.repeat && previous.planned === task.planned && previous.repeatAnchor) {
         task.repeatAnchor = previous.repeatAnchor;
       }

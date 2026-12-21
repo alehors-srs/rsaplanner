@@ -28,6 +28,7 @@ let ready = false;
 let calendarDrag;
 let calendarSaving = false;
 const taskCompletionDelay = 700;
+const pendingPriority = new Set();
 const pendingDone = new Map();
 const taskDialog = $('task-dialog');
 const taskForm = $('task-form');
@@ -119,6 +120,48 @@ function options(select, first) {
   if (sectionOf(previous)) select.value = previous;
 }
 
+function hasPriority(task) {
+  return task.kind === 'task' && task.priority === true;
+}
+
+function priorityStar() {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.classList.add('priority-star');
+  const path = document.createElementNS(svg.namespaceURI, 'path');
+  path.setAttribute('d', 'M12 2 15 8.5 22 9.5 17 14.5 18.2 22 12 18.5 5.8 22 7 14.5 2 9.5 9 8.5Z');
+  svg.append(path);
+  return svg;
+}
+
+async function togglePriority(task, control) {
+  if (pendingPriority.has(task.id) || pendingDone.has(task.id) || calendarSaving) return;
+  const priority = !hasPriority(task);
+  pendingPriority.add(task.id);
+  control.setAttribute('aria-busy', 'true');
+  $('status').textContent = '';
+  try {
+    const saved = await api('tasks/' + task.id + '/priority', 'PUT', { revision: task.revision, priority });
+    requestVersion++;
+    snapshot.tasks = snapshot.tasks.map(item => item.id === task.id && item.revision === task.revision
+      ? { ...item, priority, revision: saved.revision } : item);
+    // Never advance a draft past an unrelated edit from another session.
+    if (currentTask?.id === task.id && currentTask.revision === task.revision) {
+      currentTask = { ...currentTask, priority, revision: saved.revision };
+    }
+  } catch (error) {
+    pendingPriority.delete(task.id);
+    await refresh();
+    $('status').textContent = 'Не удалось изменить приоритет. ' + error.message;
+    return;
+  }
+  pendingPriority.delete(task.id);
+  const focused = document.activeElement === control;
+  renderTaskView();
+  if (focused) document.querySelector('[data-priority-id="' + task.id + '"]:not([hidden] *)')?.focus();
+}
+
 function entry(task, { taskList = false, compact = false } = {}) {
   const section = sectionOf(task.sectionId);
   const isListTask = taskList && task.kind === 'task';
@@ -169,18 +212,33 @@ function entry(task, { taskList = false, compact = false } = {}) {
     text.append(title, hint);
     item.append(element('i', '', 'dot ' + (section?.color || '')), text);
   }
-  if (!taskList) return item;
+  if (!taskList && !saving) makeCalendarDraggable(item, task);
+  if (!taskList && task.kind !== 'task') return item;
   const row = element('div', '', 'entry-row');
-  const label = element('label', '', 'entry-complete');
-  const checkbox = element('input');
-  checkbox.type = 'checkbox';
-  checkbox.disabled = saving;
-  checkbox.checked = done;
-  const action = done ? 'Вернуть в работу' : task.kind === 'event' ? 'Завершить событие' : 'Завершить задачу';
-  checkbox.setAttribute('aria-label', action + ': ' + task.title);
-  checkbox.onchange = () => setTaskDone(task, checkbox.checked);
-  label.append(checkbox);
-  row.append(label, item);
+  if (taskList) {
+    const label = element('label', '', 'entry-complete');
+    const checkbox = element('input');
+    checkbox.type = 'checkbox';
+    checkbox.disabled = saving;
+    checkbox.checked = done;
+    const action = done ? 'Вернуть в работу' : task.kind === 'event' ? 'Завершить событие' : 'Завершить задачу';
+    checkbox.setAttribute('aria-label', action + ': ' + task.title);
+    checkbox.onchange = () => setTaskDone(task, checkbox.checked);
+    label.append(checkbox);
+    row.append(label);
+  } else {
+    row.classList.add('agenda-row');
+  }
+  row.append(item);
+  if (task.kind === 'task') {
+    const star = button('', () => togglePriority(task, star), 'priority-toggle');
+    star.dataset.priorityId = task.id;
+    star.setAttribute('aria-label', 'Приоритет задачи «' + task.title + '»');
+    star.setAttribute('aria-pressed', String(hasPriority(task)));
+    star.disabled = saving || pendingPriority.has(task.id);
+    star.append(priorityStar());
+    row.append(star);
+  }
   return row;
 }
 
@@ -216,6 +274,7 @@ async function setTaskDone(task, done) {
 
 function chronological(a, b) {
   return (a.planned || '9999-99-99').localeCompare(b.planned || '9999-99-99') ||
+    Number(hasPriority(b)) - Number(hasPriority(a)) ||
     a.time.localeCompare(b.time) || a.title.localeCompare(b.title, 'ru');
 }
 
@@ -394,23 +453,24 @@ function renderCalendar() {
           () => openTask(task),
           'chip ' + (section?.color || '') + (done ? ' done' : '')
         );
+        if (hasPriority(task)) chip.prepend(priorityStar());
         chip.title = label;
         chip.disabled = saving;
         if (!saving) makeCalendarDraggable(chip, task);
         cell.append(chip);
       }
       if (records.length > 2) cell.append(element('small', 'Ещё ' + (records.length - 2), 'more'));
-      if (records.length) cell.append(element('span', String(records.length), 'day-count'));
+      if (records.length) {
+        const count = element('span', String(records.length), 'day-count');
+        if (hasPriority(records[0])) count.prepend(priorityStar());
+        cell.append(count);
+      }
       grid.append(cell);
     }
   }
   const dayRecords = byDate.get(selected) || [];
   $('agenda-list').replaceChildren(...(dayRecords.length
-    ? dayRecords.map(task => {
-      const item = entry(task);
-      if (!item.disabled) makeCalendarDraggable(item, task);
-      return item;
-    })
+    ? dayRecords.map(task => entry(task))
     : [element('p', 'На этот день ничего не запланировано.', 'empty')]));
   for (const control of $('modes').querySelectorAll('button')) {
     control.setAttribute('aria-pressed', String(control.dataset.mode === mode));
@@ -641,7 +701,7 @@ function canLeavePanel() {
 
 function dismissPanel(event) {
   if (!taskSession?.panel || taskDialog.contains(event.target)) return;
-  if (event.target.closest('[data-task-id]')) return;
+  if (event.target.closest('[data-task-id], .priority-toggle')) return;
   if (event.type === 'click' && event.detail && event.target.matches('select')) return;
   if (canLeavePanel()) closeTask();
   else {

@@ -79,6 +79,37 @@ const task = {
 
 for (const useWorker of [false, true]) {
   const runtime = useWorker ? 'Worker binding' : 'SQLite';
+  test(runtime + ' changes only task priority with a matching revision', async t => {
+    const { call } = await fixture(t, useWorker).browser();
+    const form = { ...task, repeat: 'daily', sectionId: null };
+    const create = async data => (await (await call('/api/tasks', 'POST', data)).json()).id;
+    const tasks = async () => (await (await call('/api/state')).json()).tasks;
+    const id = await create(form);
+    const path = '/api/tasks/' + id;
+    const change = (revision, priority) => call(path + '/priority', 'PUT', { revision, priority, title: 'Ignored' });
+    const [original] = await tasks();
+    assert.equal(original.priority, undefined);
+    assert.equal((await change(1, 'true')).status, 400);
+    assert.equal((await change(undefined, true)).status, 400);
+    assert.deepEqual(await (await change(1, true)).json(), { ok: true, id, revision: 2 });
+    assert.equal((await change(1, false)).status, 409);
+    assert.deepEqual(await tasks(), [{ ...original, priority: true, revision: 2 }]);
+    const edited = { ...form, planned: '2026-11-15', title: 'Новое название', revision: 2 };
+    assert.equal((await call(path, 'PUT', edited)).status, 200);
+    assert.equal((await change(2, false)).status, 409);
+    assert.deepEqual(await tasks(), [{ ...edited, id, priority: true, revision: 3 }]);
+    assert.equal((await call(path, 'PUT', { ...edited, done: true, revision: 3, priority: false })).status, 200);
+    const records = await tasks();
+    assert.equal(records.length, 2);
+    assert.equal(records.find(row => row.id === id).priority, true);
+    assert.equal(records.find(row => row.id !== id).priority, undefined);
+    assert.equal((await change(4, false)).status, 200);
+    assert.equal((await tasks()).find(row => row.id === id).priority, false);
+    const event = await create({ ...form, kind: 'event' });
+    assert.equal((await call('/api/tasks/' + event + '/priority', 'PUT', { revision: 1, priority: true })).status, 409);
+    assert.equal((await tasks()).find(row => row.id === event).revision, 1);
+  });
+
   test(runtime + ' creates a task without notes or a deadline', async t => {
     const { call } = await fixture(t, useWorker).browser();
     assert.equal((await call('/api/sections', 'POST', { name: 'Работа', color: 'blue' })).status, 201);
