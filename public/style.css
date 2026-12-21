@@ -165,8 +165,8 @@ h2 { font-size: calc(18px + var(--font-increase)); }
 #dashboard .entry-row:has(.priority-toggle) .entry { flex-wrap: nowrap; }
 #dashboard .entry-row:has(.priority-toggle) .tag { max-width: 45%; }
 .task-details { display: flex; position: relative; align-items: center; gap: 10px; padding: 8px 12px 8px 1px; }
-.task-details > span { min-width: 0; overflow-wrap: anywhere; }
-.task-heading-line { display: flex; align-items: center; }
+.task-details > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.task-heading-line { display: flex; align-items: center; justify-content: space-between; }
 .task-heading-line .entry { width: auto; min-width: 0; min-height: 0; padding: 0; border: 0; }
 /* Keep the entire details area clickable, with the star independently above it. */
 .task-heading-line .entry::after { content: ""; position: absolute; inset: 0; }
