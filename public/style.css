@@ -512,3 +512,35 @@ h2, h3 { font-weight: 600; }
   .ring { width: min(124px,100%); }
   .events header .symbol { display: none; }
 }
+
+/* The non-modal dialog adds an implicit third column to the desktop grid. */
+#task-dialog.task-panel {
+  grid-column: 3;
+  grid-row: 1;
+  position: sticky;
+  inset: 0 auto auto;
+  align-self: start;
+  margin: 0;
+  width: 30vw;
+  height: 100dvh;
+  max-height: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+  container-type: inline-size;
+}
+.task-panel .dialog-head {
+  position: sticky;
+  top: -18px;
+  background: var(--surface);
+  padding-block: 6px;
+  z-index: 1;
+}
+.task-panel .fields.triple { grid-template-columns: minmax(0, 1fr); }
+.task-panel form { grid-template-columns: minmax(0, 1fr); }
+#list .entry-row:has([aria-current]) {
+  background: var(--active);
+  border-color: var(--accent);
+}
+@container (max-width: 300px) {
+  .task-panel .toolbar button, .task-panel .dialog-foot button { width: 100%; }
+}

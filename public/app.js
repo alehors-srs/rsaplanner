@@ -21,6 +21,8 @@ const mobile = matchMedia('(max-width: 767px)');
 let { view, mode } = initialNavigation();
 let snapshot = { sections: [], tasks: [] };
 let currentTask;
+let taskSession;
+const desktopPanel = matchMedia('(min-width: 768px) and (hover: hover) and (pointer: fine) and (display-mode: browser)');
 let requestVersion = 0;
 let ready = false;
 let calendarDrag;
@@ -125,7 +127,14 @@ function entry(task, { taskList = false, compact = false } = {}) {
   const progress = isListTask && task.steps.length
     ? task.steps.filter(step => step.done).length + ' из ' + task.steps.length
     : '';
-  const item = button('', () => openTask(task), 'entry' + (done ? ' done' : ''));
+  const panelCandidate = isListTask && !compact && view === 'all';
+  const item = button('', () => {
+    openTask(task, {}, panelCandidate && desktopPanel.matches ? item : null);
+  }, 'entry' + (done ? ' done' : ''));
+  if (panelCandidate) {
+    item.dataset.taskId = task.id;
+    if (taskSession?.panel && currentTask.id === task.id) item.setAttribute('aria-current', 'true');
+  }
   item.disabled = saving;
   const title = element('strong', task.title, 'entry-title');
   if (compact) {
@@ -610,7 +619,59 @@ endTime.onkeydown = event => {
   if ([' ', 'Enter', 'F4', 'ArrowDown', 'ArrowUp'].includes(event.key)) suggestEndTime();
 };
 
-function openTask(task, defaults = {}) {
+function selectedEntry() {
+  return $('list-items').querySelector('[aria-current]');
+}
+
+function closeTask(restoreFocus = false) {
+  const selected = selectedEntry();
+  selected?.removeAttribute('aria-current');
+  taskSession = null;
+  taskDialog.close();
+  taskDialog.classList.remove('task-panel');
+  if (restoreFocus && selected) {
+    const rect = selected.getBoundingClientRect();
+    if (rect.bottom > 0 && rect.top < innerHeight) selected.focus({ preventScroll: true });
+  }
+}
+
+function canLeavePanel() {
+  return taskSession.initial === taskSnapshot() || confirm('Отбросить несохранённые изменения?');
+}
+
+function dismissPanel(event) {
+  if (!taskSession?.panel || taskDialog.contains(event.target)) return;
+  if (event.target.closest('[data-task-id]')) return;
+  if (event.type === 'click' && event.detail && event.target.matches('select')) return;
+  if (canLeavePanel()) closeTask();
+  else {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
+}
+
+document.addEventListener('click', dismissPanel, true);
+// Native selects open on mouse down, before the click or change event.
+document.addEventListener('mousedown', event => {
+  if (event.button === 0 && event.target.matches('select')) dismissPanel(event);
+}, true);
+desktopPanel.addEventListener('change', () => {
+  if (!taskSession?.panel || desktopPanel.matches) return;
+  selectedEntry()?.removeAttribute('aria-current');
+  taskSession.panel = false;
+  taskDialog.close();
+  taskDialog.classList.remove('task-panel');
+  taskDialog.showModal();
+});
+
+function openTask(task, defaults = {}, panelEntry = null) {
+  if (taskSession?.panel) {
+    if (currentTask.id === task?.id || !canLeavePanel()) return;
+    selectedEntry()?.removeAttribute('aria-current');
+  }
+  taskSession = { panel: Boolean(panelEntry) };
+  delete taskForm.dataset.busy;
+  for (const button of taskForm.querySelectorAll('button')) button.disabled = false;
   currentTask = task;
   taskForm.reset();
   options(taskForm.elements.sectionId, 'Без раздела');
@@ -632,7 +693,15 @@ function openTask(task, defaults = {}) {
   $('task-heading').textContent = isEvent ? 'Встреча или событие' : 'Задача';
   $('delete-task').hidden = !task;
   taskForm.querySelector('.error').textContent = '';
-  taskDialog.showModal();
+  if (!panelEntry) {
+    taskDialog.showModal();
+    return;
+  }
+  taskSession.initial = taskSnapshot();
+  panelEntry.setAttribute('aria-current', 'true');
+  taskDialog.classList.add('task-panel');
+  if (!taskDialog.open) taskDialog.show();
+  taskDialog.scrollTop = 0;
 }
 
 function renderSections() {
@@ -857,8 +926,10 @@ quickTaskForm.onsubmit = async event => {
   }
 };
 
-async function submit(form, action, closeOnSuccess = true) {
+async function submit(form, action) {
   if (form.dataset.busy) return;
+  const session = form === taskForm ? taskSession : null;
+  const active = () => !session || taskSession === session;
   form.dataset.busy = 'true';
   const controls = [...form.querySelectorAll('button')].filter(control => !control.disabled);
   controls.forEach(control => { control.disabled = true; });
@@ -866,19 +937,24 @@ async function submit(form, action, closeOnSuccess = true) {
   const error = form.querySelector('.error');
   error.textContent = '';
   try {
-    await action();
-    if (closeOnSuccess) dialog.close();
+    const result = await action();
+    if (active() && !result?.keepOpen) {
+      if (session) closeTask();
+      else dialog.close();
+    }
     await refresh();
   } catch (failure) {
-    error.textContent = failure.message;
+    if (active()) error.textContent = failure.message;
     await refresh();
   } finally {
-    delete form.dataset.busy;
-    controls.forEach(control => { control.disabled = false; });
+    if (active()) {
+      delete form.dataset.busy;
+      controls.forEach(control => { control.disabled = false; });
+    }
   }
 }
 
-function saveTask(closeOnSuccess) {
+function taskData() {
   const data = Object.fromEntries(new FormData(taskForm));
   data.sectionId ||= null;
   data.done = currentTask?.done ?? false;
@@ -888,6 +964,17 @@ function saveTask(closeOnSuccess) {
     const [done, title] = row.querySelectorAll('input');
     return { done: done.checked, title: title.value, planned: row.dataset.planned };
   });
+  return data;
+}
+
+function taskSnapshot() {
+  return JSON.stringify(taskData());
+}
+
+function saveTask(closeOnSuccess) {
+  const session = taskSession;
+  const data = taskData();
+  const submitted = JSON.stringify(data);
   const task = currentTask;
   if (task) {
     data.revision = task.revision;
@@ -896,11 +983,15 @@ function saveTask(closeOnSuccess) {
   }
   submit(taskForm, async () => {
     const saved = task ? await api('tasks/' + task.id, 'PUT', data) : await api('tasks', 'POST', data);
-    if (!closeOnSuccess) {
+    if (taskSession !== session) return;
+    // A user may have continued typing while the request was in flight.
+    if (!closeOnSuccess || (session.panel && submitted !== taskSnapshot())) {
+      session.initial = submitted;
       currentTask = { notes: '', deadline: '', ...data, id: saved.id, revision: saved.revision };
       $('delete-task').hidden = false;
+      return { keepOpen: true };
     }
-  }, closeOnSuccess);
+  });
 }
 
 taskForm.onsubmit = event => {
@@ -924,7 +1015,10 @@ deleteSectionForm.onsubmit = event => {
 };
 
 for (const dialog of [taskDialog, sectionDialog, deleteSectionDialog]) {
-  dialog.querySelector('[data-close]').onclick = () => dialog.close();
+  dialog.querySelector('[data-close]').onclick = () => {
+    if (dialog !== taskDialog) dialog.close();
+    else if (!taskSession?.panel || canLeavePanel()) closeTask(true);
+  };
   dialog.addEventListener('cancel', event => {
     if (dialog.querySelector('form').dataset.busy) event.preventDefault();
   });
@@ -1051,6 +1145,11 @@ document.addEventListener('pointerdown', event => {
 });
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape') return;
+  if (taskSession?.panel) {
+    event.preventDefault();
+    if (!event.repeat && canLeavePanel()) closeTask(true);
+    return;
+  }
   const details = disclosures.find(item => item.open && item.contains(event.target));
   if (details) {
     event.preventDefault();
