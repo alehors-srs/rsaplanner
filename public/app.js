@@ -1230,7 +1230,10 @@ if (window.visualViewport) {
     const dialog = document.querySelector('dialog[open]');
     if (!dialog || viewport.scale !== 1) return;
     dialog.style.setProperty('--visible-height', viewport.height + 'px');
-    dialog.style.setProperty('--visible-top', viewport.offsetTop + 'px');
+    // Keep the task dialog anchored while iOS pans the viewport during text selection.
+    if (dialog !== taskDialog) {
+      dialog.style.setProperty('--visible-top', viewport.offsetTop + 'px');
+    }
   };
   viewport.addEventListener('resize', syncDialog);
   viewport.addEventListener('scroll', syncDialog);
