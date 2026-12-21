@@ -715,12 +715,27 @@ taskDialog.addEventListener('pointerdown', event => {
   }
 });
 
+function isTaskBackground(target) {
+  return !target.closest('button, input, select, textarea, label, summary, a[href], [role="button"]');
+}
+
+function leaveTaskTitle() {
+  clearTitleSelection();
+  const title = taskForm.elements.title;
+  if (document.activeElement === title) title.blur();
+}
+
+// A drag from the title can produce a click on the background when released.
+document.addEventListener('pointerdown', event => {
+  if (event.button !== 0 || event.pointerType !== 'mouse' || !desktopPanel.matches) return;
+  if (taskDialog.open && taskSession && isTaskBackground(event.target)) leaveTaskTitle();
+}, true);
+
 function dismissPanel(event) {
   if (!taskDialog.open || !taskSession) return;
-  // Clicking empty space only leaves the field, never the draft.
-  if (!event.target.closest('button, input, select, textarea, label, summary, a[href], [role="button"]')) {
-    clearTitleSelection();
-    if (document.activeElement === taskForm.elements.title) taskForm.elements.title.blur();
+  if (isTaskBackground(event.target)) {
+    // Older browsers may report click as a MouseEvent without pointerType.
+    if (!desktopPanel.matches || (event.pointerType ?? 'mouse') !== 'mouse') leaveTaskTitle();
     return;
   }
   if (!taskSession.panel || taskDialog.contains(event.target)) return;
