@@ -701,8 +701,29 @@ function canLeavePanel() {
   return taskSession.initial === taskSnapshot() || confirm('Отбросить несохранённые изменения?');
 }
 
+function clearTitleSelection() {
+  const title = taskForm.elements.title;
+  if (title.selectionStart !== title.selectionEnd) {
+    title.setSelectionRange(title.selectionEnd, title.selectionEnd);
+  }
+}
+
+// Release the text selection before a touch activates a control. Leave native taps intact.
+taskDialog.addEventListener('pointerdown', event => {
+  if (event.pointerType === 'touch' && event.target.closest('button, select, .step-toggle')) {
+    clearTitleSelection();
+  }
+});
+
 function dismissPanel(event) {
-  if (!taskSession?.panel || taskDialog.contains(event.target)) return;
+  if (!taskDialog.open || !taskSession) return;
+  // Clicking empty space only leaves the field, never the draft.
+  if (!event.target.closest('button, input, select, textarea, label, summary, a[href], [role="button"]')) {
+    clearTitleSelection();
+    if (document.activeElement === taskForm.elements.title) taskForm.elements.title.blur();
+    return;
+  }
+  if (!taskSession.panel || taskDialog.contains(event.target)) return;
   if (event.target.closest('[data-task-id], .priority-toggle')) return;
   if (event.type === 'click' && event.detail && event.target.matches('select')) return;
   if (canLeavePanel()) closeTask();
