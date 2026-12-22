@@ -158,7 +158,36 @@ async function togglePriority(task, control) {
     return;
   }
   pendingPriority.delete(task.id);
+  renderPriorityChange(task.id);
+}
+
+function renderPriorityChange(id) {
+  if (!Element.prototype.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    renderTaskView();
+    return;
+  }
+
+  const rows = () => document.querySelectorAll(
+    view === 'today' ? '#daily .entry-row, #overdue .entry-row' : '#list-items .entry-row'
+  );
+  const before = new Map();
+  for (const row of rows()) before.set(row.dataset.rowId, row.getBoundingClientRect().top);
   renderTaskView();
+
+  const moves = [];
+  for (const row of rows()) {
+    const key = row.dataset.rowId;
+    const offset = before.get(key) - row.getBoundingClientRect().top;
+    if (offset) moves.push({ row, offset });
+  }
+  for (const { row, offset } of moves) {
+    const frames = [{ transform: 'translateY(' + offset + 'px)' }, { transform: 'translateY(0)' }];
+    if (row.dataset.rowId === String(id)) {
+      frames.splice(1, 0, { offset: 0.42, boxShadow: '0 4px 14px #081a421a' });
+      for (const frame of frames) Object.assign(frame, { position: 'relative', zIndex: 1 });
+    }
+    row.animate(frames, { duration: 280, easing: 'cubic-bezier(.22,.65,.32,1)' });
+  }
 }
 
 function entry(task, { taskList = false, compact = false } = {}) {
@@ -235,6 +264,7 @@ function entry(task, { taskList = false, compact = false } = {}) {
     return item;
   }
   const row = element('div', '', 'entry-row');
+  row.dataset.rowId = task.id;
   const label = element('label', '', 'entry-complete');
   const checkbox = element('input');
   checkbox.type = 'checkbox';
@@ -775,6 +805,17 @@ desktopPanel.addEventListener('change', () => {
   taskDialog.close();
   taskDialog.classList.remove('task-panel');
   taskDialog.showModal();
+});
+
+const desktopPointer = matchMedia('(hover: hover) and (pointer: fine)');
+taskForm.elements.planned.addEventListener('click', event => {
+  const field = event.currentTarget;
+  if (!desktopPointer.matches || !field.showPicker || field.disabled || field.readOnly) return;
+  try {
+    field.showPicker();
+  } catch {
+    // Keep native date controls available if the browser blocks the picker.
+  }
 });
 
 function openTask(task, defaults = {}, panelEntry = null) {
