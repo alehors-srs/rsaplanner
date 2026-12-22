@@ -1141,12 +1141,17 @@ for (const control of $('modes').querySelectorAll('button')) control.onclick = (
   renderCalendar();
 };
 function setSearchExpanded(expanded) {
-  $('search').hidden = !expanded;
+  $('search-field').hidden = !expanded;
   $('toggle-search').setAttribute('aria-expanded', String(expanded));
   if (expanded) $('search').focus();
 }
-$('toggle-search').onclick = () => setSearchExpanded($('search').hidden);
+$('toggle-search').onclick = () => setSearchExpanded($('search-field').hidden);
 $('search').oninput = renderTaskView;
+$('clear-search').onclick = () => {
+  $('search').value = '';
+  renderTaskView();
+  $('search').focus();
+};
 $('filter-status').oninput = renderTaskView;
 $('back').onclick = () => move(-1);
 $('forward').onclick = () => move(1);
