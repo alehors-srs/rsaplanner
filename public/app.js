@@ -186,7 +186,7 @@ function renderPriorityChange(id) {
       frames.splice(1, 0, { offset: 0.42, boxShadow: '0 4px 14px #081a421a' });
       for (const frame of frames) Object.assign(frame, { position: 'relative', zIndex: 1 });
     }
-    row.animate(frames, { duration: 280, easing: 'cubic-bezier(.22,.65,.32,1)' });
+    row.animate(frames, { duration: 500, easing: 'cubic-bezier(.22,.65,.32,1)' });
   }
 }
 
