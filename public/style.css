@@ -295,6 +295,18 @@ main { width: min(100%, 1600px); padding: 16px 24px 36px; min-width: 0; }
 .brand { color: var(--navy); }
 .brand strong { font-size: 23px; letter-spacing: -.6px; }
 .sidebar { padding: 16px 14px; }
+@media (min-width: 768px) {
+  .sidebar {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: 100vh;
+    height: 100dvh;
+    overflow-y: auto;
+  }
+
+  .menu-panel { width: 100%; }
+}
 .main-nav > [data-view], .sections-control { gap: 14px; min-height: 48px; border-color: transparent; }
 details[open] > .sections-control { border-color: var(--line); }
 .card header button { border: none; padding: 0; min-height: 44px; min-width: 44px; background: transparent; font-size: 23px; }
@@ -456,6 +468,8 @@ h2, h3 { font-weight: 600; }
   body { grid-template-columns: 100px minmax(0,1fr); }
   .sidebar .brand { justify-content: center; }
   .sidebar strong { display: none; }
+  .menu-panel { padding-inline: 3px; }
+  .menu-panel button { padding-inline: 2px; font-size: 13px; overflow-wrap: anywhere; }
   .mini { padding-inline: 4px; }
   .main-nav > button, .sections-control { flex-direction: column; gap: 4px; padding: 10px 0; font-size: 13px; }
   .card header { gap: 5px; }
