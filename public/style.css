@@ -217,7 +217,7 @@ h2 { font-size: calc(18px + var(--font-increase)); }
 }
 .task-group[open] > summary::before { transform: rotate(135deg); }
 .group-count { color: var(--muted); font-weight: var(--regular); }
-#search, .task-group > :is(.entry-row, .entry) {
+.task-group > :is(.entry-row, .entry) {
   /* Two text lines, button padding and both borders of a task row. */
   min-height: max(52px, calc((var(--text-size) + var(--meta-size)) * 1.45 + 18px));
 }
@@ -354,7 +354,24 @@ details[open] > .sections-control { border-color: var(--line); }
   border-color: var(--accent);
   color: var(--navy);
 }
-.quick-task > input { max-width: 690px; min-height: 46px; background: #edf2fa; border-radius: 12px; }
+#search-field, .quick-task > input { max-width: 690px; }
+input[type=search], .quick-task > input { min-height: 46px; }
+#search-field { position: relative; min-width: 0; }
+#search { display: block; padding-right: 46px; }
+#search::-webkit-search-cancel-button { display: none; }
+#search:placeholder-shown + #clear-search { display: none; }
+#clear-search {
+  position: absolute;
+  inset: 0 1px 0 auto;
+  width: 44px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font-size: 24px;
+}
+#clear-search:hover { color: var(--accent); }
+.quick-task > input { background: #edf2fa; border-radius: 12px; }
 .quick-task > input:focus { background: white; }
 #new-task { display: flex; align-items: center; gap: 14px; min-height: 48px; }
 #welcome { position: relative; isolation: isolate; margin-bottom: 18px; }
@@ -499,7 +516,7 @@ h2, h3 { font-weight: 600; }
   .sections-control { gap: 14px; }
   .menu-panel { top: auto; bottom: calc(100% + 6px); left: 10px; width: calc(100% - 20px); max-height: 65vh; max-height: 65dvh; }
   main { display: flex; flex-direction: column; padding: 14px 12px calc(var(--bar) + 22px); }
-  .quick-task > input { max-width: none; }
+  #search-field, .quick-task > input { max-width: none; }
   #welcome { order: -1; margin-bottom: 10px; }
   .home #welcome { background: transparent; padding: 0 4px 12px; box-shadow: none; border-radius: 0; }
   .home #welcome svg { width: 80%; height: 75%; }
