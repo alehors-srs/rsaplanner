@@ -180,7 +180,8 @@ for (const useWorker of [false, true]) {
     const { call } = await fixture(t, useWorker).browser();
     for (const [repeat, planned, expected] of [
       ['daily', '', '2028-01-01'], ['weekdays', '2027-12-31', '2028-01-03'],
-      ['weekly', '2027-12-31', '2028-01-07'], ['yearly', '2028-02-29', '2029-02-28']
+      ['weekly', '2027-12-31', '2028-01-07'], ['biweekly', '2027-12-31', '2028-01-14'],
+      ['yearly', '2028-02-29', '2029-02-28']
     ]) {
       const form = { ...task, sectionId: null, title: repeat, repeat, planned, time: '', endTime: '' };
       assert.equal((await call('/api/tasks', 'POST', form)).status, 201);
