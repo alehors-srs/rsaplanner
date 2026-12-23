@@ -411,6 +411,7 @@ h2, h3 { font-weight: 600; }
 .late { container-type: inline-size; }
 #late h2, #late header > .symbol { color: #a22a3a; }
 #move-today { display: grid; place-items: center; flex: none; }
+#move-today, #move-tomorrow { color: #16835f; }
 @container (max-width: 390px) {
   #late header { gap: 4px; }
   #late h2 { font-size: clamp(14px, 4.8cqi, 18px); }
@@ -612,4 +613,8 @@ h2, h3 { font-weight: 600; }
 }
 @container (max-width: 300px) {
   .task-panel .toolbar button, .task-panel .dialog-foot button { width: 100%; }
+  #move-tomorrow, #move-tomorrow:not([hidden]) + #delete-task {
+    width: calc(50% - 5px);
+    padding-inline: 2px;
+  }
 }
