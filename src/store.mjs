@@ -5,7 +5,8 @@ function nextOccurrence(task, base, anchorDay) {
     next.setUTCMonth(next.getUTCMonth() + months + 1, 0);
     next.setUTCDate(Math.min(anchorDay, next.getUTCDate()));
   } else {
-    next.setUTCDate(next.getUTCDate() + (task.repeat === 'weekly' ? 7 : 1));
+    const days = task.repeat === 'biweekly' ? 14 : task.repeat === 'weekly' ? 7 : 1;
+    next.setUTCDate(next.getUTCDate() + days);
     while (task.repeat === 'weekdays' && [0, 6].includes(next.getUTCDay())) {
       next.setUTCDate(next.getUTCDate() + 1);
     }
