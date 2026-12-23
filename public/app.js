@@ -845,7 +845,7 @@ function openTask(task, defaults = {}, panelEntry = null) {
   $('steps').replaceChildren();
   if (!isEvent) task?.steps.forEach(addStep);
   $('task-heading').textContent = isEvent ? 'Встреча или событие' : 'Задача';
-  $('delete-task').hidden = !task;
+  updateTaskActions();
   taskForm.querySelector('.error').textContent = '';
   if (!panelEntry) {
     taskDialog.showModal();
@@ -1125,6 +1125,11 @@ function taskSnapshot() {
   return JSON.stringify(taskData());
 }
 
+function updateTaskActions() {
+  $('delete-task').hidden = !currentTask;
+  $('move-tomorrow').hidden = currentTask?.kind !== 'task' || (view !== 'today' && view !== 'all');
+}
+
 function saveTask(closeOnSuccess) {
   const session = taskSession;
   const data = taskData();
@@ -1141,7 +1146,7 @@ function saveTask(closeOnSuccess) {
     if (!closeOnSuccess || session.panel) {
       session.initial = submitted;
       currentTask = { notes: '', deadline: '', ...data, id: saved.id, revision: saved.revision };
-      $('delete-task').hidden = false;
+      updateTaskActions();
       return { keepOpen: true };
     }
   });
@@ -1150,6 +1155,10 @@ function saveTask(closeOnSuccess) {
 taskForm.onsubmit = event => {
   event.preventDefault();
   saveTask(true);
+};
+$('move-tomorrow').onclick = () => {
+  taskForm.elements.planned.value = dayKey(shift(new Date(), 1));
+  taskForm.requestSubmit();
 };
 $('delete-task').onclick = () => {
   if (confirm('Удалить запись вместе с подзадачами?')) {
