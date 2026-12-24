@@ -208,6 +208,7 @@ function entry(task, { taskList = false, compact = false } = {}) {
   }
   item.disabled = saving;
   const title = element('strong', task.title, 'entry-title');
+  title.classList.toggle('event-title', task.kind === 'event');
   let star;
   if (isListTask) {
     star = button('', () => togglePriority(task, star), 'priority-toggle');
@@ -504,6 +505,7 @@ function renderCalendar() {
           () => openTask(task),
           'chip ' + (section?.color || '') + (done ? ' done' : '')
         );
+        chip.classList.toggle('event-title', task.kind === 'event');
         chip.title = label;
         chip.disabled = saving;
         if (!saving) makeCalendarDraggable(chip, task);

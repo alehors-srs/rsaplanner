@@ -13,6 +13,7 @@
   --cyan: #00CDE5;
   --success: #36B963;
   --text: #182235;
+  --event-color: #5B3928;
   --active: #e4edff;
   --radius: 16px;
   --shadow: 0 4px 18px #081a420a;
@@ -225,6 +226,7 @@ h2 { font-size: calc(18px + var(--font-increase)); }
   border-radius: 5px;
   box-shadow: 0 1px 3px #20274114;
 }
+.event-title { color: var(--event-color); }
 .overdue .entry-title { color: #a22a3a; }
 .quick-task {
   gap: 6px;
@@ -416,11 +418,11 @@ h2, h3 { font-weight: 600; }
 .entry-complete input:checked::after { content: ""; display: block; width: 9px; height: 5px; margin: 3px 4px; transform: rotate(-45deg); border: solid white; border-width: 0 0 2px 2px; }
 
 /* Selected day */
-#dashboard { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 18px; align-items: stretch; }
-.mini, .progress { grid-column: span 5; }
-.day-tasks, .events { grid-column: span 7; }
-.day-tasks { display: flex; flex-direction: column; gap: inherit; min-width: 0; }
-.daily { flex: 1; }
+#dashboard { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 18px; align-items: start; }
+.dashboard-column { display: flex; flex-direction: column; gap: inherit; min-width: 0; }
+@media (min-width: 768px) {
+  .events { order: -1; }
+}
 .late { container-type: inline-size; }
 #late h2, #late header > .symbol { color: #a22a3a; }
 #move-today { display: grid; place-items: center; flex: none; }
@@ -499,8 +501,7 @@ h2, h3 { font-weight: 600; }
   .brand strong { font-size: 19px; }
   main { padding-inline: 14px; }
   .card { padding: 12px; }
-  #dashboard { gap: 12px; }
-  .mini, .day-tasks, .progress, .events { grid-column: span 6; }
+  #dashboard { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 }
 @media (min-width: 768px) and (max-width: 1023px) {
   body { grid-template-columns: 100px minmax(0,1fr); }
@@ -543,9 +544,8 @@ h2, h3 { font-weight: 600; }
   .home #welcome svg { width: 80%; height: 75%; }
   .home #heading { font-size: clamp(23px,6.6vw,29px); }
   #today-label { font-size: 16px; }
-  #dashboard { gap: 12px; }
+  #dashboard { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   #list, #calendar, .card { padding: 10px 12px; }
-  .day-tasks, .card { grid-column: 1 / -1; }
   .card header { gap: 6px; min-height: 44px; }
   .card header span { font-size: 14px; }
   :is(#daily, #overdue) .entry-row, #timeline .entry-row { margin-inline-start: -8px; }
@@ -595,14 +595,6 @@ h2, h3 { font-weight: 600; }
   .mini header { padding-inline: 6px; }
   .fields, #date-fields.triple { grid-template-columns: minmax(0,1fr); }
 }
-@media (min-width: 430px) and (max-width: 767px) {
-  .events { grid-column: span 7; }
-  .progress { grid-column: span 5; text-align: center; }
-  .progress header span { display: none; }
-  .ring { width: min(124px,100%); }
-  .events header .symbol { display: none; }
-}
-
 /* The non-modal dialog adds an implicit third column to the desktop grid. */
 #task-dialog.task-panel {
   grid-column: 3;
