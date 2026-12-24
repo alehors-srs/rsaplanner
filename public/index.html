@@ -162,7 +162,7 @@
             <div id="quick-section-list" class="quick-picker" role="group" aria-label="Раздел новой задачи"></div>
           </details>
           <details id="quick-repeat" name="quick-task-options">
-            <summary class="icon-control" aria-label="Повтор новой задачи" title="Повтор новой задачи"><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11V9Q3 5 7 5H20L16 1M20 5L16 9M21 13V15Q21 19 17 19H4L8 15M4 19L8 23"/></svg></summary>
+            <summary class="icon-control" aria-label="Повтор новой задачи" title="Повтор новой задачи"><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11V9Q3 5 7 5H20L16 1M20 5L16 9M21 13V15Q21 19 17 19H4L8 15M4 19L8 23"/></svg><span id="quick-repeat-caption"></span></summary>
             <div class="quick-picker"><select name="repeat" aria-label="Повтор новой задачи"></select></div>
           </details>
         </div>
@@ -198,6 +198,24 @@
       </div>
     </form>
   </dialog>
+  <dialog id="repeat-dialog" aria-labelledby="repeat-heading" closedby="any">
+    <form id="repeat-form">
+      <h2 id="repeat-heading">Повторять каждые…</h2>
+      <div class="fields">
+        <input id="repeat-count" type="number" min="1" max="99" step="1" required aria-label="Количество" autofocus>
+        <select id="repeat-unit" aria-label="Единица времени">
+          <option value="day">день</option><option value="week">неделя</option>
+          <option value="month">месяц</option><option value="year">год</option>
+        </select>
+        <div class="repeat-wheel" role="spinbutton" tabindex="0" aria-label="Количество"></div>
+        <div class="repeat-wheel" role="spinbutton" tabindex="0" aria-label="Единица времени"></div>
+      </div>
+      <div class="dialog-foot">
+        <button type="button" id="repeat-cancel">Отмена</button>
+        <button type="submit" class="primary">Установить</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="task-dialog" aria-labelledby="task-heading">
     <form id="task-form">
       <div class="dialog-head"><h2 id="task-heading">Новая запись</h2><button type="button" data-close autofocus aria-label="Закрыть">×</button></div>
@@ -219,6 +237,7 @@
           <option value="weekdays">Рабочие дни</option><option value="weekly">Еженедельно</option>
           <option value="biweekly">Раз в две недели</option>
           <option value="monthly">Ежемесячно</option><option value="yearly">Ежегодно</option>
+          <option value="configure">Настроить…</option>
         </select></label>
       </div>
       <p class="error" role="alert"></p>

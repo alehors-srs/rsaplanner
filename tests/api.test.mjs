@@ -130,19 +130,21 @@ for (const useWorker of [false, true]) {
     assert.equal((await call('/api/tasks/' + id, 'PUT', { ...form, revision })).status, 400);
   });
 
-  test(runtime + ' repeats events with their original time range', async t => {
-    const { call } = await fixture(t, useWorker).browser();
-    const form = { ...task, kind: 'event', sectionId: null, repeat: 'weekly', deadline: '', steps: [] };
-    assert.equal((await call('/api/tasks', 'POST', { ...form, repeat: 'hourly' })).status, 400);
-    assert.equal((await call('/api/tasks', 'POST', form)).status, 201);
-    const records = async () => (await (await call('/api/state')).json()).tasks;
-    const [first] = await records();
-    assert.equal((await call('/api/tasks/' + first.id, 'PUT', { ...first, done: true })).status, 200);
-    const next = (await records()).filter(item => !item.done);
-    assert.equal(next.length, 1);
-    const { id, revision, ...saved } = next[0];
-    assert.deepEqual(saved, { ...form, planned: '2026-11-21', repeatAnchor: 14 });
-  });
+  for (const repeat of ['weekly', 'custom:1:week']) {
+    test(runtime + ' repeats events with their original time range: ' + repeat, async t => {
+      const { call } = await fixture(t, useWorker).browser();
+      const form = { ...task, kind: 'event', sectionId: null, repeat, deadline: '', steps: [] };
+      assert.equal((await call('/api/tasks', 'POST', { ...form, repeat: 'hourly' })).status, 400);
+      assert.equal((await call('/api/tasks', 'POST', form)).status, 201);
+      const records = async () => (await (await call('/api/state')).json()).tasks;
+      const [first] = await records();
+      assert.equal((await call('/api/tasks/' + first.id, 'PUT', { ...first, done: true })).status, 200);
+      const next = (await records()).filter(item => !item.done);
+      assert.equal(next.length, 1);
+      const { id, revision, ...saved } = next[0];
+      assert.deepEqual(saved, { ...form, planned: '2026-11-21', repeatAnchor: 14 });
+    });
+  }
 
   test(runtime + ' advances a series once per completed task', async t => {
     const { call } = await fixture(t, useWorker).browser();
@@ -176,12 +178,52 @@ for (const useWorker of [false, true]) {
     assert.equal(series.find(item => !item.done).planned, '2028-03-31');
   });
 
+  test(runtime + ' rejects invalid custom intervals', async t => {
+    const { call } = await fixture(t, useWorker).browser();
+    for (const repeat of ['configure', 'custom', 'custom:', 'custom:1', 'custom::day', 'custom:1:',
+      'custom:0:day', 'custom:100:week', 'custom:1.5:month', 'custom:-1:year', 'custom:01:day',
+      'custom:2:hour', 'custom:1:year:extra', ['custom:1:day'], null]) {
+      assert.equal((await call('/api/tasks', 'POST', { ...task, sectionId: null, repeat })).status, 400, String(repeat));
+    }
+  });
+
+  test(runtime + ' keeps the custom month anchor and shifts related dates once', async t => {
+    const { call } = await fixture(t, useWorker).browser();
+    const records = async () => (await (await call('/api/state')).json()).tasks;
+    const form = { ...task, sectionId: null, planned: '2027-07-31', deadline: '2027-08-02',
+      steps: [{ ...task.steps[0], planned: '2027-07-30' }] };
+    assert.equal((await call('/api/tasks', 'POST', form)).status, 201);
+    const repeat = 'custom:2:month';
+    const finish = item => call('/api/tasks/' + item.id, 'PUT', { ...item, repeat, done: true });
+    for (const planned of ['2027-09-30', '2027-11-30', '2028-01-31']) {
+      const current = (await records()).find(item => !item.done);
+      assert.equal((await finish(current)).status, 200);
+      const series = await records();
+      const next = series.find(item => !item.done);
+      assert.equal(next.planned, planned);
+      assert.equal(next.repeat, repeat);
+      assert.equal(next.repeatAnchor, 31);
+      if (planned === '2027-09-30') {
+        assert.equal(next.deadline, '2027-10-02');
+        assert.equal(next.steps[0].planned, '2027-09-29');
+        assert.equal(next.steps[0].done, false);
+      }
+      assert.equal((await finish(series.find(item => item.id === current.id))).status, 200);
+      assert.equal((await records()).length, series.length);
+    }
+  });
+
   test(runtime + ' schedules each interval and handles an undated task', async t => {
     const { call } = await fixture(t, useWorker).browser();
     for (const [repeat, planned, expected] of [
       ['daily', '', '2028-01-01'], ['weekdays', '2027-12-31', '2028-01-03'],
       ['weekly', '2027-12-31', '2028-01-07'], ['biweekly', '2027-12-31', '2028-01-14'],
-      ['yearly', '2028-02-29', '2029-02-28']
+      ['yearly', '2028-02-29', '2029-02-28'],
+      ['custom:99:day', '', '2028-04-08'],
+      ['custom:3:week', '2027-12-31', '2028-01-21'],
+      ['custom:6:month', '2027-08-31', '2028-02-29'],
+      ['custom:1:year', '2028-02-29', '2029-02-28'],
+      ['custom:4:year', '2028-02-29', '2032-02-29']
     ]) {
       const form = { ...task, sectionId: null, title: repeat, repeat, planned, time: '', endTime: '' };
       assert.equal((await call('/api/tasks', 'POST', form)).status, 201);
@@ -190,7 +232,9 @@ for (const useWorker of [false, true]) {
       assert.equal((await call('/api/tasks/' + first.id, 'PUT', {
         ...first, done: true, completedOn: '2027-12-31'
       })).status, 200);
-      assert.equal((await state()).find(item => !item.done).planned, expected);
+      const next = (await state()).find(item => !item.done);
+      assert.equal(next.planned, expected);
+      assert.equal(next.repeat, repeat);
     }
   });
 

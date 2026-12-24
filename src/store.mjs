@@ -1,11 +1,20 @@
+export function customRepeat(value) {
+  const match = typeof value === 'string' && /^custom:([1-9]\d?):(day|week|month|year)$/.exec(value);
+  return match ? { count: Number(match[1]), unit: match[2] } : null;
+}
+
 function nextOccurrence(task, base, anchorDay) {
   const next = new Date(base + 'T00:00:00Z');
-  if (task.repeat === 'monthly' || task.repeat === 'yearly') {
-    const months = task.repeat === 'monthly' ? 1 : 12;
+  const { count, unit } = customRepeat(task.repeat) || {
+    count: task.repeat === 'biweekly' ? 2 : 1,
+    unit: { weekly: 'week', biweekly: 'week', monthly: 'month', yearly: 'year' }[task.repeat] || 'day'
+  };
+  if (unit === 'month' || unit === 'year') {
+    const months = unit === 'year' ? count * 12 : count;
     next.setUTCMonth(next.getUTCMonth() + months + 1, 0);
     next.setUTCDate(Math.min(anchorDay, next.getUTCDate()));
   } else {
-    const days = task.repeat === 'biweekly' ? 14 : task.repeat === 'weekly' ? 7 : 1;
+    const days = unit === 'week' ? count * 7 : count;
     next.setUTCDate(next.getUTCDate() + days);
     while (task.repeat === 'weekdays' && [0, 6].includes(next.getUTCDay())) {
       next.setUTCDate(next.getUTCDate() + 1);
