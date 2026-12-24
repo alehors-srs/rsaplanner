@@ -51,15 +51,21 @@
     </div>
     <p id="status" role="status">Загрузка…</p>
     <section id="dashboard" hidden>
-      <article class="card mini">
-        <header><h2><button id="mini-title" title="Открыть календарь"></button></h2>
-          <button id="back" aria-label="Предыдущий период">‹</button>
-          <button id="forward" aria-label="Следующий период">›</button>
-          <button class="link" data-view="calendar">Календарь →</button>
-        </header>
-        <div id="dates"></div>
-      </article>
-      <div class="day-tasks">
+      <div class="dashboard-column">
+        <article class="card mini">
+          <header><h2><button id="mini-title" title="Открыть календарь"></button></h2>
+            <button id="back" aria-label="Предыдущий период">‹</button>
+            <button id="forward" aria-label="Следующий период">›</button>
+            <button class="link" data-view="calendar">Календарь →</button>
+          </header>
+          <div id="dates"></div>
+        </article>
+        <article class="card events">
+          <header><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6Q3 4 5 4H19Q21 4 21 6V19Q21 21 19 21H5Q3 21 3 19ZM3 10H21M8 2V6M16 2V6M12 13V18M9.5 15.5H14.5"/></svg><h2 id="event-title"></h2><button id="event-add" aria-label="Добавить встречу или событие">＋</button></header>
+          <div id="timeline"></div>
+        </article>
+      </div>
+      <div class="dashboard-column">
         <article class="card late" id="late" hidden>
           <header>
             <svg class="symbol" aria-hidden="true" viewBox="0 0 24 24">
@@ -82,15 +88,11 @@
             <button id="day-add" aria-label="Добавить задачу">＋</button></header>
           <div id="daily"></div>
         </article>
+        <article class="card progress">
+          <header><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21V13H7V21ZM10 21V8H14V21ZM17 21V3H21V21Z"/></svg><h2>Прогресс</h2><span id="progress-date"></span></header>
+          <div id="summary" aria-live="polite"></div>
+        </article>
       </div>
-      <article class="card events">
-        <header><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6Q3 4 5 4H19Q21 4 21 6V19Q21 21 19 21H5Q3 21 3 19ZM3 10H21M8 2V6M16 2V6M12 13V18M9.5 15.5H14.5"/></svg><h2 id="event-title"></h2><button id="event-add" aria-label="Добавить встречу или событие">＋</button></header>
-        <div id="timeline"></div>
-      </article>
-      <article class="card progress">
-        <header><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21V13H7V21ZM10 21V8H14V21ZM17 21V3H21V21Z"/></svg><h2>Прогресс</h2><span id="progress-date"></span></header>
-        <div id="summary" aria-live="polite"></div>
-      </article>
     </section>
     <section id="calendar" hidden>
       <div class="toolbar">
