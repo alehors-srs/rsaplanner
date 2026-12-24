@@ -779,7 +779,7 @@ document.addEventListener('pointerdown', event => {
 }, true);
 
 function dismissPanel(event) {
-  if (!taskDialog.open || !taskSession) return;
+  if (!taskDialog.open || !taskSession || repeatDialog.contains(event.target)) return;
   if (isTaskBackground(event.target)) {
     // Older browsers may report click as a MouseEvent without pointerType.
     if (!desktopPanel.matches || (event.pointerType ?? 'mouse') !== 'mouse') leaveTaskTitle();
@@ -839,7 +839,8 @@ function openTask(task, defaults = {}, panelEntry = null) {
   $('event-time').hidden = !isEvent;
   $('date-fields').classList.toggle('triple', !isEvent);
   $(isEvent ? 'event-time' : 'date-fields').append(taskForm.elements.repeat.closest('label'));
-  for (const key of ['title', 'repeat', 'sectionId', 'planned']) {
+  setRepeat(taskForm.elements.repeat, values.repeat || '');
+  for (const key of ['title', 'sectionId', 'planned']) {
     if (values[key]) taskForm.elements[key].value = values[key];
   }
   fillTimes(startTime, values.time);
@@ -967,12 +968,109 @@ function openQuickOptions() {
 }
 
 function updateQuickRepeat() {
-  indicateQuickChoice(quickRepeat, 'Повтор новой задачи', repeatSelect.value && repeatSelect.selectedOptions[0].text);
+  const label = repeatSelect.value && repeatSelect.selectedOptions[0].text;
+  $('quick-repeat-caption').textContent = repeatSelect.value.startsWith('custom:') ? label : '';
+  indicateQuickChoice(quickRepeat, 'Повтор новой задачи', label);
 }
-repeatSelect.onchange = () => {
-  updateQuickRepeat();
-  closeDisclosure(quickRepeat);
-  quickTitle.focus();
+const repeatDialog = $('repeat-dialog');
+const repeatCount = $('repeat-count');
+const repeatUnit = $('repeat-unit');
+const repeatForms = {
+  day: ['день', 'дня', 'дней'], week: ['неделю', 'недели', 'недель'],
+  month: ['месяц', 'месяца', 'месяцев'], year: ['год', 'года', 'лет']
+};
+const plural = new Intl.PluralRules('ru');
+
+function setRepeat(select, value) {
+  select.querySelector('[value^="custom:"]')?.remove();
+  if (value.startsWith('custom:')) {
+    const [, count, unit] = value.split(':');
+    const index = { one: 0, few: 1, many: 2 }[plural.select(Number(count))];
+    const label = 'Раз в ' + count + ' ' + repeatForms[unit][index];
+    select.add(new Option(label, value), select.lastElementChild);
+  }
+  select.value = value;
+  select.dataset.applied = value;
+}
+
+function createWheel(wheel, labels) {
+  wheel.replaceChildren(...labels.map(label => element('div', label)));
+  wheel.setAttribute('aria-valuemin', 1);
+  wheel.setAttribute('aria-valuemax', labels.length);
+  const rowHeight = () => wheel.firstElementChild.offsetHeight;
+  const index = () => Math.max(0, Math.min(labels.length - 1, Math.round(wheel.scrollTop / rowHeight())));
+  function highlight() {
+    const selected = index();
+    wheel.querySelector('.selected')?.classList.remove('selected');
+    wheel.children[selected].classList.add('selected');
+    wheel.setAttribute('aria-valuenow', selected + 1);
+    wheel.setAttribute('aria-valuetext', labels[selected]);
+  }
+  function choose(i) {
+    wheel.scrollTop = i * rowHeight();
+    highlight();
+  }
+  wheel.onscroll = highlight;
+  wheel.onclick = event => {
+    if (event.target !== wheel) choose([...wheel.children].indexOf(event.target));
+  };
+  wheel.onkeydown = event => {
+    const next = { ArrowUp: index() - 1, ArrowDown: index() + 1, Home: 0, End: labels.length - 1 };
+    if (!Object.hasOwn(next, event.key)) return;
+    event.preventDefault();
+    choose(next[event.key]);
+  };
+  return { choose, index };
+}
+
+const wheels = repeatDialog.querySelectorAll('.repeat-wheel');
+const counts = createWheel(wheels[0], Array.from({ length: 99 }, (_, i) => String(i + 1)));
+const units = createWheel(wheels[1], Array.from(repeatUnit.options, option => option.text));
+let repeatTarget;
+function openRepeat(select) {
+  repeatTarget = select;
+  const [, count = '1', unit = 'day'] = select.value.split(':');
+  repeatCount.value = count;
+  repeatUnit.value = unit;
+  const useWheels = mobile.matches || matchMedia('(display-mode: standalone), (pointer: coarse)').matches;
+  repeatDialog.classList.toggle('sheet', useWheels);
+  repeatCount.disabled = useWheels;
+  repeatDialog.showModal();
+  if (useWheels) {
+    counts.choose(Number(count) - 1);
+    units.choose(repeatUnit.selectedIndex);
+  } else repeatCount.select();
+}
+
+for (const select of [repeatSelect, taskForm.elements.repeat]) {
+  select.onchange = () => {
+    if (select.value === 'configure') {
+      select.value = select.dataset.applied || '';
+      openRepeat(select);
+      return;
+    }
+    setRepeat(select, select.value);
+    if (select === repeatSelect) {
+      updateQuickRepeat();
+      closeDisclosure(quickRepeat);
+      quickTitle.focus();
+    }
+  };
+}
+$('repeat-cancel').onclick = () => repeatDialog.close();
+$('repeat-form').onsubmit = event => {
+  event.preventDefault();
+  const sheet = repeatDialog.classList.contains('sheet');
+  const count = sheet ? counts.index() + 1 : repeatCount.valueAsNumber;
+  const unit = sheet ? repeatUnit.options[units.index()].value : repeatUnit.value;
+  setRepeat(repeatTarget, 'custom:' + count + ':' + unit);
+  repeatDialog.close();
+};
+repeatDialog.onclose = () => {
+  if (repeatTarget === repeatSelect) {
+    updateQuickRepeat();
+    quickTitle.focus();
+  }
 };
 
 quickTitle.addEventListener('focus', openQuickOptions);
@@ -1066,6 +1164,7 @@ quickTaskForm.onsubmit = async event => {
     title.blur();
     closeQuickOptions();
     quickTaskForm.reset();
+    setRepeat(repeatSelect, '');
     sectionId.removeAttribute('data-chosen');
     updateQuickDate();
     updateQuickSection();
@@ -1315,7 +1414,7 @@ document.addEventListener('pointerdown', event => {
   }
 });
 document.addEventListener('keydown', event => {
-  if (event.key !== 'Escape') return;
+  if (event.key !== 'Escape' || repeatDialog.open) return;
   if (taskSession?.panel) {
     event.preventDefault();
     if (!event.repeat && canLeavePanel()) closeTask(true);

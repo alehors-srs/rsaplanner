@@ -1,3 +1,5 @@
+import { customRepeat } from './store.mjs';
+
 const headers = {
   'Cache-Control': 'no-store',
   'X-Content-Type-Options': 'nosniff',
@@ -133,7 +135,7 @@ function parseTask(body) {
   if (body.kind === 'event' && !planned) fail(400, 'Укажите дату события.');
   const sectionId = body.sectionId === null ? null : field(body.sectionId, 36, true);
   const repeat = body.repeat === undefined ? '' : body.repeat;
-  if (!['', 'daily', 'weekdays', 'weekly', 'biweekly', 'monthly', 'yearly'].includes(repeat)) {
+  if (!['', 'daily', 'weekdays', 'weekly', 'biweekly', 'monthly', 'yearly'].includes(repeat) && !customRepeat(repeat)) {
     fail(400, 'Некорректный повтор записи.');
   }
   const task = {
