@@ -37,7 +37,7 @@ export function dashboard(records, selected, today, time) {
       markers.get(item.planned).add(item.sectionId);
     }
     if (item.kind === 'task') {
-      if (onDay) tasks.push(item);
+      if (onDay && !item.done) tasks.push(item);
       else if (!item.done && item.planned < today) overdue.push(item);
     } else if (item.kind === 'event' && onDay) {
       const end = item.endTime || item.time;

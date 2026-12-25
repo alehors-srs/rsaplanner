@@ -617,7 +617,7 @@ function renderToday() {
   $('move-today').onclick = () => confirmMove(data.overdue);
   for (const [id, items, empty] of [
     ['overdue', data.overdue],
-    ['daily', data.tasks, 'На этот день задач нет'],
+    ['daily', data.tasks, data.total ? 'Все задачи выполнены' : 'На этот день задач нет'],
     ['timeline', data.events, current ? 'Сегодня больше нет событий' : 'Нет событий']
   ]) {
     const rows = items.sort(chronological).map(task => entry(task, { taskList: true, compact: true }));

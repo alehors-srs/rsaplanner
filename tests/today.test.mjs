@@ -30,20 +30,24 @@ test('title search trims and folds case without filtering the dashboard', () => 
   const query = ' ОТЧЁТ ';
   assert.deepEqual(items.filter(item => matchesTitle(item, query)), items.slice(0, 2));
   const data = dashboard(items, today, today, '10:30', query);
-  assert.deepEqual(data.tasks, items);
+  assert.deepEqual(data.tasks, items.slice(1));
   assert.deepEqual([...data.markers.get(today)], ['work', 'personal']);
   assert.equal(data.done, 1);
   assert.equal(data.total, 3);
   assert.equal(data.percent, 33);
 });
 
-test('only open tasks and events mark their section, without hiding completed rows', () => {
+test('completed tasks leave the list but count toward progress, events stay visible', () => {
   const closed = day([task, event]);
   assert.equal(closed.markers.size, 0);
-  assert.deepEqual(closed.tasks, [task]);
+  assert.deepEqual(closed.tasks, []);
+  assert.equal(closed.done, 1);
+  assert.equal(closed.total, 1);
   assert.deepEqual(closed.events, [event]);
   assert.equal(closed.percent, 100);
-  const reopened = day([{ ...task, done: false }, { ...event, done: false, sectionId: 'home' }]);
+  const openTask = { ...task, done: false };
+  const reopened = day([openTask, { ...event, done: false, sectionId: 'home' }]);
+  assert.deepEqual(reopened.tasks, [openTask]);
   assert.deepEqual([...reopened.markers.get(today)], ['work', 'home']);
   assert.equal(reopened.percent, 0);
 });
