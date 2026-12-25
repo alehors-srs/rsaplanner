@@ -486,6 +486,8 @@ h2, h3 { font-weight: 600; }
   .sidebar [data-view], .sections-control { transition-property: border-color; }
 }
 @media (hover: hover) and (pointer: fine) {
+  #date-fields .date-picker { cursor: pointer; }
+  #date-fields .date-picker::-webkit-calendar-picker-indicator { pointer-events: none; }
   .main-nav > [data-view]:not([aria-current]):hover, .sections-control:not([aria-current]):hover { border-color: var(--line); }
 }
 @media (hover: hover) {

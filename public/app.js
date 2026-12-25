@@ -810,13 +810,17 @@ desktopPanel.addEventListener('change', () => {
 });
 
 const desktopPointer = matchMedia('(hover: hover) and (pointer: fine)');
-taskForm.elements.planned.addEventListener('click', event => {
+const plannedDate = taskForm.elements.planned;
+if (typeof plannedDate.showPicker === 'function') plannedDate.classList.add('date-picker');
+plannedDate.addEventListener('click', event => {
   const field = event.currentTarget;
-  if (!desktopPointer.matches || !field.showPicker || field.disabled || field.readOnly) return;
+  if (!desktopPointer.matches || !field.classList.contains('date-picker') || field.disabled || field.readOnly) return;
   try {
     field.showPicker();
+    event.preventDefault();
   } catch {
-    // Keep native date controls available if the browser blocks the picker.
+    // Restore the native icon if the browser blocks the picker.
+    field.classList.remove('date-picker');
   }
 });
 
